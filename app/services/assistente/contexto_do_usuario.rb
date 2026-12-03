@@ -30,6 +30,7 @@ module Assistente
         secao('Personagens dele', personagens),
         secao('Diário dos personagens dele (o mais novo primeiro)', diario),
         secao('Anotações das campanhas que ele vê (o diário da campanha; o mais novo primeiro)', notas),
+        secao("Próximas sessões que ele vê (hoje é #{Date.current.strftime('%d/%m/%Y')}; a mais perto primeiro)", proximas),
         secao('Últimas sessões dos grupos dele', sessoes)
       ]
       partes.compact.join("\n\n").first(TOTAL_MAXIMO)
@@ -95,6 +96,11 @@ module Assistente
         "- [#{n.group.name}, #{n.kind}, por #{n.user&.username}, #{data(n.updated_at)}#{sessao}#{privada}] " \
           "#{n.title.presence || 'Sem título'}: #{corta(n.body)}"
       end
+    end
+
+    # As mesmas do calendário dele (`DadosDoUsuario`, pela permissão); o resto o ZaraGod busca pela ferramenta.
+    def proximas
+      DadosDoUsuario.new(@user).proximas_sessoes.map { |s| DadosDoUsuario.linha_da_sessao(s) }
     end
 
     def sessoes

@@ -75,6 +75,34 @@ RSpec.describe 'Api::V1::AssistenteController', type: :request do
     end
   end
 
+  it 'lê as próximas sessões pela ferramenta, só as que o usuário vê, e soma os tokens num uso só' do
+    meu = create(:group, name: 'Os Perdidos')
+    create(:character, user: user, group: meu, name: 'Stivi')
+    create(:schedule, group: meu, title: 'A Torre do Dragão', scheduled_time: '20:00')
+    create(:schedule, group: create(:group), title: 'Mesa dos Outros')
+    chamada = double(type: :tool_use, id: 't1', name: :sessoes, input: { 'quando' => 'proximas' })
+    uso = double(input_tokens: 500, output_tokens: 20, cache_read_input_tokens: 0, cache_creation_input_tokens: 0)
+    messages = double
+    allow(messages).to receive(:create).and_return(
+      double(stop_reason: :tool_use, model: :'claude-sonnet-5-5', content: [chamada], usage: uso),
+      double(stop_reason: :end_turn, model: :'claude-sonnet-5-5', content: [double(type: :text, text: 'Na Torre!')], usage: uso)
+    )
+    allow(Anthropic::Client).to receive(:new).and_return(double(messages: messages))
+
+    post '/api/v1/assistente', params: { pergunta: 'Qual a próxima sessão?' }, headers: bearer_headers_for(user)
+
+    expect(response).to have_http_status(:created)
+    expect(response.parsed_body['resposta']['texto']).to eq('Na Torre!')
+    expect(AssistenteUso.last.input_tokens).to eq(1000)
+    expect(messages).to have_received(:create).with(hash_including(
+      system_: [anything, hash_including(text: include('A Torre do Dragão').and(satisfy { |t| !t.include?('Mesa dos Outros') }))]
+    )).twice
+    expect(messages).to have_received(:create).with(hash_including(messages: include(
+      hash_including(role: 'user', content: [hash_including(tool_use_id: 't1',
+                                                            content: include('A Torre do Dragão').and(satisfy { |t| !t.include?('Mesa dos Outros') }))])
+    ))).at_least(:once) # a mesma lista (a conversa cresce) nas duas chamadas
+  end
+
   it 'no limite do dia: 429 sem chamar a API' do
     2.times { AssistenteUso.create!(user: user, modelo: 'claude-sonnet-5-5') }
 

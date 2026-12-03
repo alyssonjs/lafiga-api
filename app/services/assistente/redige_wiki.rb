@@ -85,6 +85,11 @@ module Assistente
       :medium
     end
 
+    # A wiki não lê os dados do usuário: uma chamada só.
+    def ferramentas
+      []
+    end
+
     # Um bloco só (a persona + as regras da wiki): o mesmo para todos os pedidos, fica em cache.
     def prompt_do_sistema
       [{ type: 'text', text: "#{persona}\n#{REGRAS_DA_WIKI}", cache_control: { type: 'ephemeral' } }]

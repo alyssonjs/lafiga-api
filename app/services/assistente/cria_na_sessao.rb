@@ -228,16 +228,6 @@ module Assistente
       raise Indisponivel, 'O ZaraGod está ocupado agora. Tente de novo em instantes.'
     end
 
-    # A resposta do Claude de volta na conversa (texto e chamadas), como hashes simples.
-    def blocos_de(mensagem)
-      mensagem.content.filter_map do |b|
-        case b.type
-        when :text then { type: 'text', text: b.text } if b.text.to_s.strip.present?
-        when :tool_use then { type: 'tool_use', id: b.id, name: b.name.to_s, input: (b.input || {}).to_h }
-        end
-      end
-    end
-
     def executa_leitura(chamada, entrada)
       dado = case chamada.name.to_s
              when 'busca_no_catalogo' then CatalogoDaCriacao.busca(entrada['tipo'], entrada['termo'])
@@ -247,14 +237,6 @@ module Assistente
       { type: 'tool_result', tool_use_id: chamada.id, content: dado.to_json }
     rescue ArgumentError => e
       { type: 'tool_result', tool_use_id: chamada.id, is_error: true, content: e.message }
-    end
-
-    def soma_uso!(mensagem)
-      u = mensagem.usage
-      @soma[:input_tokens] += u&.input_tokens.to_i
-      @soma[:output_tokens] += u&.output_tokens.to_i
-      @soma[:cache_read_tokens] += u&.cache_read_input_tokens.to_i
-      @soma[:cache_creation_tokens] += u&.cache_creation_input_tokens.to_i
     end
 
     def grava_uso_somado(mensagem)

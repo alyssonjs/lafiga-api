@@ -27,6 +27,7 @@ module Assistente
     PERGUNTA_MAXIMA = 2_000
     RESPOSTA_MAXIMA = 8_000
     HISTORICO = 12
+    RODADAS_DE_LEITURA = 4
     SECAO_DAS_REGRAS = 'regras-da-casa'
 
     class Erro < StandardError; end
@@ -54,7 +55,7 @@ module Assistente
       usadas = AssistenteUso.where(user: @user).do_tipo(tipo).de_hoje.count
       raise LimiteAtingido, "Você já fez os #{limite} pedidos de hoje. Volte amanhã." if usadas >= limite
 
-      mensagem = pergunta_ao_claude
+      mensagem, textos = conversa_com_leituras
       uso = grava_uso(mensagem)
 
       if mensagem.stop_reason == :refusal
@@ -62,7 +63,7 @@ module Assistente
       end
 
       {
-        texto: texto_de(mensagem),
+        texto: textos.map(&:strip).reject(&:empty?).last.to_s,
         modelo: uso.modelo,
         uso: uso.slice(:input_tokens, :output_tokens, :cache_read_tokens, :cache_creation_tokens).symbolize_keys,
         restantes_hoje: [limite - usadas - 1, 0].max
@@ -96,6 +97,11 @@ module Assistente
       :low
     end
 
+    # As LEITURAS que o Claude pode chamar (`DadosDoUsuario`, pelas permissões do usuário); vazio = uma chamada só.
+    def ferramentas
+      DadosDoUsuario::FERRAMENTAS
+    end
+
     def modelo
       ENV['ASSISTENTE_MODELO'].presence || MODELO_PADRAO
     end
@@ -107,14 +113,41 @@ module Assistente
       @client = Anthropic::Client.new(api_key: ENV['ANTHROPIC_API_KEY'])
     end
 
-    def pergunta_ao_claude
-      client.messages.create(
+    # Pergunta ao Claude e roda as leituras que ele pedir (até `RODADAS_DE_LEITURA`); os tokens de todas as rodadas
+    # somam num uso só. Devolve a última mensagem e os textos de cada rodada.
+    def conversa_com_leituras
+      conversa = mensagens_para_o_claude.dup
+      @soma = Hash.new(0)
+      textos = []
+      mensagem = nil
+      RODADAS_DE_LEITURA.times do |rodada|
+        mensagem = pergunta_ao_claude(conversa, ultima: rodada == RODADAS_DE_LEITURA - 1)
+        soma_uso!(mensagem)
+        textos << texto_de(mensagem)
+        chamadas = mensagem.content.select { |b| b.type == :tool_use }
+        break if chamadas.empty? || mensagem.stop_reason == :refusal
+
+        conversa << { role: 'assistant', content: blocos_de(mensagem) }
+        conversa << { role: 'user', content: chamadas.map { |c| executa_leitura(c) } }
+      end
+      [mensagem, textos]
+    end
+
+    # Na última rodada as ferramentas continuam declaradas (a conversa já tem chamadas), mas com `tool_choice: none`:
+    # o Claude responde com o que já leu.
+    def pergunta_ao_claude(conversa, ultima: false)
+      pedido = {
         model: modelo.to_sym,
         max_tokens: max_tokens,
         output_config: { effort: esforco },
         system_: prompt_do_sistema,
-        messages: mensagens_para_o_claude
-      )
+        messages: conversa
+      }
+      if ferramentas.any?
+        pedido[:tools] = ferramentas
+        pedido[:tool_choice] = { type: :none } if ultima
+      end
+      client.messages.create(**pedido)
     rescue Anthropic::Errors::APIError => e
       Rails.logger.warn("[assistente] a API falhou: #{e.class} #{e.message.to_s.first(200)}")
       raise Indisponivel, 'O ZaraGod está ocupado agora. Tente de novo em instantes.'
@@ -165,20 +198,45 @@ module Assistente
       antes + [{ role: 'user', content: "[O usuário está na página #{@pagina}]\n\n#{ultima[:content]}" }]
     end
 
+    def executa_leitura(chamada)
+      entrada = (chamada.input || {}).to_h.deep_stringify_keys
+      dado = DadosDoUsuario.new(@user).executa(chamada.name, entrada)
+      { type: 'tool_result', tool_use_id: chamada.id, content: dado.to_json }
+    rescue DadosDoUsuario::NaoEncontrado => e
+      { type: 'tool_result', tool_use_id: chamada.id, is_error: true, content: e.message }
+    end
+
+    # A resposta do Claude de volta na conversa (texto e chamadas), como hashes simples.
+    def blocos_de(mensagem)
+      mensagem.content.filter_map do |b|
+        case b.type
+        when :text then { type: 'text', text: b.text } if b.text.to_s.strip.present?
+        when :tool_use then { type: 'tool_use', id: b.id, name: b.name.to_s, input: (b.input || {}).to_h }
+        end
+      end
+    end
+
+    def soma_uso!(mensagem)
+      u = mensagem.usage
+      @soma[:input_tokens] += u&.input_tokens.to_i
+      @soma[:output_tokens] += u&.output_tokens.to_i
+      @soma[:cache_read_tokens] += u&.cache_read_input_tokens.to_i
+      @soma[:cache_creation_tokens] += u&.cache_creation_input_tokens.to_i
+    end
+
     def texto_de(mensagem)
       mensagem.content.select { |bloco| bloco.type == :text }.map(&:text).join("\n").strip
     end
 
     def grava_uso(mensagem)
-      uso = mensagem.usage
       AssistenteUso.create!(
         user: @user,
         tipo: tipo,
         modelo: mensagem.model.to_s.presence || modelo,
-        input_tokens: uso&.input_tokens.to_i,
-        output_tokens: uso&.output_tokens.to_i,
-        cache_read_tokens: uso&.cache_read_input_tokens.to_i,
-        cache_creation_tokens: uso&.cache_creation_input_tokens.to_i,
+        input_tokens: @soma[:input_tokens],
+        output_tokens: @soma[:output_tokens],
+        cache_read_tokens: @soma[:cache_read_tokens],
+        cache_creation_tokens: @soma[:cache_creation_tokens],
         stop_reason: mensagem.stop_reason.to_s,
         tamanho_da_pergunta: @pergunta.length
       )
