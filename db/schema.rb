@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_10_24_130000) do
+ActiveRecord::Schema.define(version: 2026_12_03_130000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -44,6 +44,29 @@ ActiveRecord::Schema.define(version: 2026_10_24_130000) do
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
     t.index ["api_index"], name: "index_alignments_on_api_index", unique: true
+  end
+
+  create_table "assistente_configuracoes", force: :cascade do |t|
+    t.text "personalidade"
+    t.bigint "updated_by_id"
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+  end
+
+  create_table "assistente_usos", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "modelo", null: false
+    t.integer "input_tokens", default: 0, null: false
+    t.integer "output_tokens", default: 0, null: false
+    t.integer "cache_read_tokens", default: 0, null: false
+    t.integer "cache_creation_tokens", default: 0, null: false
+    t.string "stop_reason"
+    t.integer "tamanho_da_pergunta", default: 0, null: false
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.string "tipo", default: "chat", null: false
+    t.index ["user_id", "created_at"], name: "index_assistente_usos_on_user_id_and_created_at"
+    t.index ["user_id", "tipo", "created_at"], name: "index_assistente_usos_on_user_id_and_tipo_and_created_at"
   end
 
   create_table "backgrounds", force: :cascade do |t|
@@ -1124,6 +1147,8 @@ ActiveRecord::Schema.define(version: 2026_10_24_130000) do
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "assistente_configuracoes", "users", column: "updated_by_id"
+  add_foreign_key "assistente_usos", "users"
   add_foreign_key "battle_maps", "groups"
   add_foreign_key "battle_maps", "users"
   add_foreign_key "bug_reports", "users"

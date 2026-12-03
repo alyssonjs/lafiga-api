@@ -21,6 +21,7 @@ Rails.application.routes.draw do
       # Front consome após boot/login para derivar `role`/`permissions` em vez
       # de confiar em localStorage. Ver `Api::V1::MeController`.
       get 'me', to: 'me#show'
+      post 'assistente', to: 'assistente#create'
       # Preferências de UI da própria conta (hoje só `combat_hotbar`). Ativação,
       # por DM, do novo hotbar de combate — persistida na conta (segue o DM).
       patch 'me/ui_preferences', to: 'me#update_ui_preferences'
@@ -51,6 +52,13 @@ Rails.application.routes.draw do
         end
         resources :users, only: [:index, :show, :update]
         resource :dm_progression_settings, only: [:show, :update], controller: 'dm_progression_settings'
+        # O ZaraGod: a personalidade editável (DM/Admin) e a ajuda na escrita da wiki (DM/Admin/Editor).
+        get 'assistente/configuracao', to: 'assistente_configuracao#show'
+        patch 'assistente/configuracao', to: 'assistente_configuracao#update'
+        post 'assistente/wiki', to: 'assistente_wiki#create'
+        # O ZaraGod criador na sessão (DM/Admin): propõe o aliado ou o monstro; o confirmar grava.
+        post 'assistente/criacao', to: 'assistente_criacao#create'
+        post 'assistente/criacao/confirmar', to: 'assistente_criacao#confirmar'
         resources :characters, only: [:index, :show, :create, :update, :destroy] do
           collection do
             post :provision

@@ -240,31 +240,27 @@ class LevelUpGuardService
         end
 
         # Eldritch Blast conhecido?
+        # O catálogo guarda a magia em PT ("Rajada Mística", api_index `eldritch-blast`): achar pelo api_index
+        # (o nome em inglês não existe no banco e o guard barrava a criação em prod, 03/12/2026). Vale a magia
+        # conhecida na ficha OU a escolha no metadata (por id, api_index ou nome).
         has_blast = begin
-          blast = Spell.find_by(name: 'Eldritch Blast')
-          if blast
-            SheetKnownSpell.joins(:sheet_klass).where(sheet_klasses: { sheet_id: @sheet.id }).where(spell_id: blast.id).exists?
-          else
-            # Fallback: verificar metadata por nome (inclui PT)
-            names = ['Eldritch Blast','Rajada Mística','Rajada Mistica']
-            found = false
-            (1..current_level).each do |lvl|
+          blast = Spell.find_by(api_index: 'eldritch-blast') || Spell.find_by(name: ['Eldritch Blast', 'Rajada Mística'])
+          known = blast &&
+                  SheetKnownSpell.joins(:sheet_klass).where(sheet_klasses: { sheet_id: @sheet.id }).where(spell_id: blast.id).exists?
+          known || begin
+            ids = ['Eldritch Blast', 'Rajada Mística', 'Rajada Mistica', 'eldritch-blast']
+            ids << blast.id.to_s if blast
+            (1..current_level).any? do |lvl|
               row = per[lvl.to_s] || {}
-              [row['cantrips'], row['spells'], row['learn_any_class_spells']].each do |arr|
-                Array(arr).each do |x|
-                  nm = (x.is_a?(Hash) ? (x['name'] || x[:name] || x['id'] || x[:id]) : x)
-                  if nm && names.include?(nm.to_s)
-                    found = true
-                    break
-                  end
+              [row['cantrips'], row['spells'], row['learn_any_class_spells']].any? do |arr|
+                Array(arr).any? do |x|
+                  vals = x.is_a?(Hash) ? [x['id'], x[:id], x['name'], x[:name], x['api_index'], x[:api_index]] : [x]
+                  vals.compact.any? { |v| ids.include?(v.to_s) }
                 end
-                break if found
               end
-              break if found
             end
-            found
           end
-        rescue
+        rescue StandardError
           false
         end
 

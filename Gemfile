@@ -40,6 +40,9 @@ gem 'geocoder'
 gem 'fastimage'
 
 gem 'google_drive'
+
+# SDK oficial da Anthropic: o assistente de regras (POST /api/v1/assistente)
+gem 'anthropic', '~> 2.17', require: false # carregada em config/initializers/anthropic.rb
 # Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin AJAX possible
 # gem 'rack-cors'
 group :test do
