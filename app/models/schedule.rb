@@ -279,11 +279,15 @@ class Schedule < ApplicationRecord
   class StateError < StandardError; end
 
   # Pode VER esta sessão? Usado pelo canal do mapa e pelo `schedule_id` do
-  # GET do mapa — sem isto, o parâmetro viraria um jeito de espiar a névoa e as
-  # posições de outra mesa que usa o mesmo mapa.
+  # GET do mapa (a camada da mesa: tokens, névoa, medidas).
+  # A mesa de campanha é ASSISTÍVEL: o espectador (conta sem PC no grupo) lê a
+  # camada como lê a sessão (`schedules#show`) e o mapa (`readable_via_hub_schedule?`);
+  # sem isto ele via o mapa de fábrica, sem os PCs (02/12). Escrever continua
+  # restrito (`for_hub_player`, `move_token`). A sandbox do Mestre segue fechada.
   def viewable_by?(user)
     return false if user.nil?
     return true if Group.user_is_dm?(user)
+    return true unless sandbox_session?
     return true if group&.owned_by?(user)
     return true if created_by_user_id == user.id
 
