@@ -27,6 +27,7 @@ module Assistente
     def call
       partes = [
         "## CONTEXTO DO USUÁRIO\n\nUsuário: #{@user.username.presence || "id #{@user.id}"}#{mestre? ? ' (é MESTRE)' : ''}.",
+        secao('Campanhas (grupos) dele', campanhas),
         secao('Personagens dele', personagens),
         secao('Diário dos personagens dele (o mais novo primeiro)', diario),
         secao('Anotações das campanhas que ele vê (o diário da campanha; o mais novo primeiro)', notas),
@@ -86,6 +87,15 @@ module Assistente
 
     def grupos
       @grupos ||= Group.where(id: @user.characters.select(:group_id)).or(Group.where(dm_user_id: @user.id))
+    end
+
+    # Os grupos com o id, para o ZaraGod ler e anotar UM grupo por vez.
+    def campanhas
+      onde_anota = DadosDoUsuario.new(@user).grupos_onde_anota.where(id: grupos.select(:id)).pluck(:id)
+      grupos.order(:name).map do |g|
+        "- #{g.name} (grupo id #{g.id})#{g.dm_user_id == @user.id ? ', ele é o mestre do grupo' : ''}" \
+          "#{onde_anota.include?(g.id) ? ', pode anotar' : ', só lê'}"
+      end
     end
 
     def notas

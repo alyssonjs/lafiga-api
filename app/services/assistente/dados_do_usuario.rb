@@ -9,7 +9,7 @@ module Assistente
   #   `ScheduleSerializer.dm_notes_visible_to_user?` (DM/Admin ou o dono da campanha).
   # - Personagens e fichas: o escopo do `player/characters#show`: os próprios; DM/Admin vê todos. As `dm_notes` do
   #   personagem nunca entram.
-  # - Só leitura: nada aqui grava.
+  # - Grava só no diário da campanha (`anota_na_campanha`, `atualiza_nota`), pelas regras do `player/campaign_notes`.
   #
   #   Assistente::DadosDoUsuario.new(user).executa('sessoes', { 'quando' => 'proximas' }) # => Hash (vira JSON)
   class DadosDoUsuario
@@ -57,6 +57,67 @@ module Assistente
       }
     ].freeze
 
+    # O DIÁRIO DA CAMPANHA (03/12): ler e anotar, sempre UM grupo por vez (nunca misturar campanhas).
+    # Ler: os grupos que ele vê (onde tem personagem, os que mestra; DM/Admin todos) e só as notas
+    # `CampaignNote.visible_to`. Anotar: o jogador SÓ nos grupos onde tem personagem (a regra do
+    # `player/campaign_notes#create`); DM/Admin em qualquer um. Só do mestre e fixar: só DM/Admin.
+    TIPOS = { 'nota' => 'note', 'resumo' => 'recap', 'lore' => 'lore', 'npc' => 'npc', 'local' => 'location',
+              'missao' => 'quest' }.freeze
+
+    FERRAMENTAS_DO_DIARIO = [
+      {
+        name: 'notas_da_campanha',
+        description: 'O diário de UMA campanha (grupo): as anotações que o usuário pode ver e os resumos e destaques ' \
+                     'das sessões desse grupo. Use para lembrar o que o grupo descobriu e para montar um resumo da ' \
+                     'trama. Nunca junte grupos diferentes.',
+        input_schema: {
+          type: 'object',
+          properties: {
+            grupo_id: { type: 'integer' },
+            tipo: { type: 'string', enum: TIPOS.keys, description: 'Só deste tipo (opcional).' },
+            termo: { type: 'string', description: 'Parte do título ou do texto (opcional).' }
+          },
+          required: %w[grupo_id]
+        }
+      },
+      {
+        name: 'anota_na_campanha',
+        description: 'Grava uma anotação no diário de UMA campanha (grupo). Use quando a pessoa pedir para anotar, ' \
+                     'salvar ou guardar algo (uma pista, um NPC, um lugar, uma missão, um resumo). Só nos grupos ' \
+                     'onde ela pode anotar.',
+        input_schema: {
+          type: 'object',
+          properties: {
+            grupo_id: { type: 'integer' },
+            titulo: { type: 'string' },
+            texto: { type: 'string', description: 'O conteúdo, fiel ao que a pessoa disse (Markdown).' },
+            tipo: { type: 'string', enum: TIPOS.keys, description: 'nota (padrão), resumo, lore, npc, local, missao.' },
+            sessao_id: { type: 'integer', description: 'A sessão DESTE grupo (opcional; padrão: a em andamento).' },
+            so_do_mestre: { type: 'boolean', description: 'Só o mestre vê (só o mestre pode marcar).' },
+            fixar: { type: 'boolean', description: 'Fixa no topo (só o mestre pode).' }
+          },
+          required: %w[grupo_id titulo texto]
+        }
+      },
+      {
+        name: 'atualiza_nota',
+        description: 'Muda uma anotação do diário: acrescenta ao fim (padrão) ou substitui o texto. O jogador só ' \
+                     'muda as próprias.',
+        input_schema: {
+          type: 'object',
+          properties: {
+            nota_id: { type: 'integer' },
+            titulo: { type: 'string' },
+            texto: { type: 'string' },
+            modo: { type: 'string', enum: %w[acrescenta substitui] }
+          },
+          required: %w[nota_id texto]
+        }
+      }
+    ].freeze
+
+    TODAS_AS_FERRAMENTAS = (FERRAMENTAS + FERRAMENTAS_DO_DIARIO).freeze
+
     class NaoEncontrado < StandardError; end
 
     def initialize(user)
@@ -68,6 +129,9 @@ module Assistente
       when 'sessoes' then sessoes(entrada)
       when 'personagens' then personagens(entrada['termo'])
       when 'ficha_do_personagem' then ficha(entrada['personagem_id'])
+      when 'notas_da_campanha' then notas_da_campanha(entrada)
+      when 'anota_na_campanha' then anota(entrada)
+      when 'atualiza_nota' then atualiza_nota(entrada)
       else raise NaoEncontrado, "Ferramenta desconhecida: #{nome}"
       end
     end
@@ -76,6 +140,15 @@ module Assistente
     def proximas_sessoes(limite = 6)
       escopo_aberto(Schedule.for_player_index(@user)).chronological.includes(:group, schedule_characters: :character)
                                                      .limit(limite).to_a
+    end
+
+    # Os grupos que ele VÊ (onde tem personagem e os que mestra) e onde pode ANOTAR (onde tem personagem).
+    def grupos_visiveis
+      mestre? ? Group.all : Group.where(id: @user.characters.select(:group_id)).or(Group.where(dm_user_id: @user.id))
+    end
+
+    def grupos_onde_anota
+      mestre? ? Group.all : Group.where(id: @user.characters.select(:group_id))
     end
 
     def self.linha_da_sessao(s)
@@ -193,6 +266,77 @@ module Assistente
     def proximas_do_grupo(group_id)
       escopo_aberto(Schedule.for_player_index(@user).where(group_id: group_id)).chronological.limit(3)
         .map { |s| { id: s.id, titulo: s.title, data: s.date_dimension&.date&.iso8601, hora: s.scheduled_time.presence }.compact }
+    end
+
+    def grupo_visivel!(id)
+      grupos_visiveis.find_by(id: id) || raise(NaoEncontrado, 'Grupo não encontrado (ou você não pode vê-lo).')
+    end
+
+    def notas_da_campanha(e)
+      grupo = grupo_visivel!(e['grupo_id'])
+      notas = grupo.campaign_notes.visible_to(@user).includes(:user, :schedule)
+      notas = notas.where(kind: TIPOS.fetch(e['tipo'].to_s)) if TIPOS.key?(e['tipo'].to_s)
+      if e['termo'].present?
+        termo = "%#{CampaignNote.sanitize_sql_like(e['termo'].to_s.strip)}%"
+        notas = notas.where('campaign_notes.title ILIKE :t OR campaign_notes.body ILIKE :t', t: termo)
+      end
+      sessoes = grupo.schedules.joins(:date_dimension).where.not(summary: [nil, '']).or(
+        grupo.schedules.joins(:date_dimension).where("schedules.highlights <> '[]'::jsonb")
+      ).order('date_dimensions.date DESC').limit(10)
+      {
+        grupo: { id: grupo.id, nome: grupo.name },
+        notas: notas.pinned_first.limit(60).map { |n| nota_em_json(n) },
+        sessoes: sessoes.map do |s|
+          { id: s.id, titulo: s.title, data: s.date_dimension&.date&.iso8601, resumo: corta(s.summary).presence,
+            destaques: Array(s.highlights).first(10).presence }.compact
+        end
+      }
+    end
+
+    def nota_em_json(n)
+      { id: n.id, titulo: n.title.presence, tipo: TIPOS.key(n.kind) || n.kind, texto: n.body.to_s.first(3000),
+        autor: n.user&.username, sessao: n.schedule&.title, so_do_mestre: n.visibility_dm_only? || nil,
+        fixada: n.pinned || nil, atualizada: n.updated_at.to_date.iso8601 }.compact
+    end
+
+    def anota(e)
+      grupo = grupos_onde_anota.find_by(id: e['grupo_id'])
+      unless grupo
+        raise NaoEncontrado, 'Você só pode anotar nas campanhas onde tem personagem. Grupos onde pode: ' \
+                             "#{grupos_onde_anota.limit(10).map { |g| "#{g.name} (id #{g.id})" }.join(', ').presence || 'nenhum'}."
+      end
+
+      nota = grupo.campaign_notes.new(
+        user: @user, title: e['titulo'].to_s.strip.first(200), body: e['texto'].to_s.strip,
+        kind: TIPOS.fetch(e['tipo'].to_s, 'note'), schedule: sessao_do_grupo(grupo, e['sessao_id']),
+        visibility: mestre? && e['so_do_mestre'] ? :dm_only : :group, pinned: mestre? && e['fixar'] ? true : false
+      )
+      raise NaoEncontrado, nota.errors.full_messages.to_sentence unless nota.save
+
+      { gravada: nota_em_json(nota), grupo: grupo.name }
+    end
+
+    # A sessão tem que ser DESTE grupo; sem id, a em andamento dele (se houver).
+    def sessao_do_grupo(grupo, sessao_id)
+      if sessao_id.present?
+        grupo.schedules.find_by(id: sessao_id) || raise(NaoEncontrado, 'Essa sessão não é deste grupo.')
+      else
+        grupo.schedules.where(status: 'in_progress').order(updated_at: :desc).first
+      end
+    end
+
+    def atualiza_nota(e)
+      nota = CampaignNote.where(group_id: grupos_onde_anota.select(:id)).visible_to(@user).find_by(id: e['nota_id'])
+      raise NaoEncontrado, 'Nota não encontrada (ou você não pode mudá-la).' unless nota
+      raise NaoEncontrado, 'Você só pode mudar as suas próprias notas.' unless mestre? || nota.user_id == @user.id
+
+      texto = e['texto'].to_s.strip
+      corpo = e['modo'].to_s == 'substitui' ? texto : [nota.body.to_s.strip.presence, texto].compact.join("\n\n")
+      nota.title = e['titulo'].to_s.strip.first(200) if e['titulo'].present?
+      nota.body = corpo
+      raise NaoEncontrado, nota.errors.full_messages.to_sentence unless nota.save
+
+      { atualizada: nota_em_json(nota), grupo: nota.group.name }
     end
 
     def corta(texto)

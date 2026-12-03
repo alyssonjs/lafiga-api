@@ -38,4 +38,46 @@ RSpec.describe Assistente::DadosDoUsuario do
     expect { described_class.new(jogador).executa('sessoes', { 'sessao_id' => outra.id }) }
       .to raise_error(described_class::NaoEncontrado)
   end
+
+  describe 'o diário da campanha' do
+    let(:outro_grupo) { alheio.group }
+
+    it 'o jogador anota só onde tem personagem, preso à sessão em andamento e sem o "só do mestre"' do
+      sessao.update!(status: 'in_progress')
+      gravada = described_class.new(jogador).executa(
+        'anota_na_campanha',
+        { 'grupo_id' => grupo.id, 'titulo' => 'Senha do Thorik', 'texto' => 'A Vingança das Profundezas nos mandou.',
+          'tipo' => 'missao', 'so_do_mestre' => true }
+      )[:gravada]
+      nota = CampaignNote.find(gravada[:id])
+      expect([nota.group_id, nota.kind, nota.visibility, nota.schedule_id]).to eq([grupo.id, 'quest', 'group', sessao.id])
+
+      expect do
+        described_class.new(jogador).executa('anota_na_campanha',
+                                             { 'grupo_id' => outro_grupo.id, 'titulo' => 'x', 'texto' => 'y' })
+      end.to raise_error(described_class::NaoEncontrado, /onde tem personagem/)
+    end
+
+    it 'lê UM grupo só: nada de outra campanha nem as notas privadas do mestre' do
+      CampaignNote.create!(group: grupo, user: jogador, title: 'Elendrel', body: 'Tesoureiro do porto.')
+      CampaignNote.create!(group: grupo, user: mestre, title: 'Segredo', body: 'Thorik mente.', visibility: :dm_only)
+      CampaignNote.create!(group: outro_grupo, user: alheio.user, title: 'Outra mesa', body: 'Não misturar.')
+
+      titulos = described_class.new(jogador).executa('notas_da_campanha', { 'grupo_id' => grupo.id })[:notas]
+                               .map { |n| n[:titulo] }
+      expect(titulos).to include('Elendrel')
+      expect(titulos).not_to include('Segredo', 'Outra mesa')
+      expect { described_class.new(jogador).executa('notas_da_campanha', { 'grupo_id' => outro_grupo.id }) }
+        .to raise_error(described_class::NaoEncontrado)
+    end
+
+    it 'acrescenta à própria nota, mas não muda a de outro' do
+      minha = CampaignNote.create!(group: grupo, user: jogador, title: 'Kurmar', body: 'O navio está num afluente.')
+      dele = CampaignNote.create!(group: grupo, user: create(:user), title: 'Dele', body: 'x')
+      described_class.new(jogador).executa('atualiza_nota', { 'nota_id' => minha.id, 'texto' => 'Talvez o Kruks.' })
+      expect(minha.reload.body).to eq("O navio está num afluente.\n\nTalvez o Kruks.")
+      expect { described_class.new(jogador).executa('atualiza_nota', { 'nota_id' => dele.id, 'texto' => 'y' }) }
+        .to raise_error(described_class::NaoEncontrado, /próprias/)
+    end
+  end
 end

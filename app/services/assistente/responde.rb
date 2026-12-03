@@ -99,7 +99,7 @@ module Assistente
 
     # As LEITURAS que o Claude pode chamar (`DadosDoUsuario`, pelas permissões do usuário); vazio = uma chamada só.
     def ferramentas
-      DadosDoUsuario::FERRAMENTAS
+      DadosDoUsuario::TODAS_AS_FERRAMENTAS
     end
 
     def modelo
