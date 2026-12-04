@@ -42,13 +42,17 @@ RSpec.describe Assistente::DadosDoUsuario do
   describe 'o diário da campanha' do
     let(:outro_grupo) { alheio.group }
 
-    it 'o jogador anota só onde tem personagem, preso à sessão em andamento e sem o "só do mestre"' do
+    it 'o jogador só PROPÕE; o confirmar grava onde tem personagem, preso à sessão em andamento e sem o "só do mestre"' do
       sessao.update!(status: 'in_progress')
-      gravada = described_class.new(jogador).executa(
+      proposta = described_class.new(jogador).executa(
         'anota_na_campanha',
         { 'grupo_id' => grupo.id, 'titulo' => 'Senha do Thorik', 'texto' => 'A Vingança das Profundezas nos mandou.',
           'tipo' => 'missao', 'so_do_mestre' => true }
-      )[:gravada]
+      )
+      expect(CampaignNote.count).to eq(0)
+      expect(proposta).to include(tipo: 'diario', resumo: include('Senha do Thorik'))
+
+      gravada = described_class.new(jogador).confirma_diario(proposta[:proposta])[:gravada]
       nota = CampaignNote.find(gravada[:id])
       expect([nota.group_id, nota.kind, nota.visibility, nota.schedule_id]).to eq([grupo.id, 'quest', 'group', sessao.id])
 
@@ -74,10 +78,16 @@ RSpec.describe Assistente::DadosDoUsuario do
     it 'acrescenta à própria nota, mas não muda a de outro' do
       minha = CampaignNote.create!(group: grupo, user: jogador, title: 'Kurmar', body: 'O navio está num afluente.')
       dele = CampaignNote.create!(group: grupo, user: create(:user), title: 'Dele', body: 'x')
-      described_class.new(jogador).executa('atualiza_nota', { 'nota_id' => minha.id, 'texto' => 'Talvez o Kruks.' })
+      proposta = described_class.new(jogador).executa('atualiza_nota', { 'nota_id' => minha.id, 'texto' => 'Talvez o Kruks.' })
+      expect(minha.reload.body).to eq('O navio está num afluente.')
+      described_class.new(jogador).confirma_diario(proposta[:proposta])
       expect(minha.reload.body).to eq("O navio está num afluente.\n\nTalvez o Kruks.")
       expect { described_class.new(jogador).executa('atualiza_nota', { 'nota_id' => dele.id, 'texto' => 'y' }) }
         .to raise_error(described_class::NaoEncontrado, /próprias/)
+      forjada = { 'acao' => 'atualiza_nota', 'nota_id' => dele.id, 'texto' => 'y' }
+      expect { described_class.new(jogador).confirma_diario(forjada) }
+        .to raise_error(described_class::NaoEncontrado, /próprias/)
+      expect(dele.reload.body).to eq('x')
     end
   end
 end

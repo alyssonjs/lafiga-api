@@ -9,7 +9,8 @@ module Assistente
   #   `ScheduleSerializer.dm_notes_visible_to_user?` (DM/Admin ou o dono da campanha).
   # - Personagens e fichas: o escopo do `player/characters#show`: os próprios; DM/Admin vê todos. As `dm_notes` do
   #   personagem nunca entram.
-  # - Grava só no diário da campanha (`anota_na_campanha`, `atualiza_nota`), pelas regras do `player/campaign_notes`.
+  # - Grava só no diário da campanha (`anota_na_campanha`, `atualiza_nota`), pelas regras do `player/campaign_notes`;
+  #   desde 03/12 a ferramenta só PROPÕE e o "Confirmar" do chat grava (`#confirma_diario`).
   #
   #   Assistente::DadosDoUsuario.new(user).executa('sessoes', { 'quando' => 'proximas' }) # => Hash (vira JSON)
   class DadosDoUsuario
@@ -82,9 +83,9 @@ module Assistente
       },
       {
         name: 'anota_na_campanha',
-        description: 'Grava uma anotação no diário de UMA campanha (grupo). Use quando a pessoa pedir para anotar, ' \
-                     'salvar ou guardar algo (uma pista, um NPC, um lugar, uma missão, um resumo). Só nos grupos ' \
-                     'onde ela pode anotar.',
+        description: 'PROPÕE uma anotação no diário de UMA campanha (grupo); grava só quando a pessoa clicar em ' \
+                     '"Confirmar" no chat. Use quando ela pedir para anotar, salvar ou guardar algo (uma pista, um ' \
+                     'NPC, um lugar, uma missão, um resumo). Só nos grupos onde ela pode anotar.',
         input_schema: {
           type: 'object',
           properties: {
@@ -101,8 +102,8 @@ module Assistente
       },
       {
         name: 'atualiza_nota',
-        description: 'Muda uma anotação do diário: acrescenta ao fim (padrão) ou substitui o texto. O jogador só ' \
-                     'muda as próprias.',
+        description: 'PROPÕE mudar uma anotação do diário: acrescenta ao fim (padrão) ou substitui o texto; grava ' \
+                     'só no "Confirmar" do chat. O jogador só muda as próprias.',
         input_schema: {
           type: 'object',
           properties: {
@@ -121,6 +122,10 @@ module Assistente
 
     class NaoEncontrado < StandardError; end
 
+    # As ações do diário que o "Confirmar" grava (POST /api/v1/assistente/confirmar).
+    ACOES_DO_DIARIO = %w[anota atualiza_nota].freeze
+    CAMPOS_DO_DIARIO = %w[grupo_id titulo texto tipo sessao_id so_do_mestre fixar nota_id modo].freeze
+
     def initialize(user)
       @user = user
     end
@@ -131,12 +136,21 @@ module Assistente
       when 'personagens' then personagens(entrada['termo'])
       when 'ficha_do_personagem' then ficha(entrada['personagem_id'])
       when 'notas_da_campanha' then notas_da_campanha(entrada)
-      when 'anota_na_campanha' then anota(entrada)
-      when 'atualiza_nota' then atualiza_nota(entrada)
+      when 'anota_na_campanha' then propoe_no_diario('anota', entrada)
+      when 'atualiza_nota' then propoe_no_diario('atualiza_nota', entrada)
       when *AgendaDoUsuario::NOMES then AgendaDoUsuario.new(@user).executa(nome.to_s, entrada)
       when *WikiDoMestre::NOMES then WikiDoMestre.new(@user).executa(nome.to_s, entrada)
       else raise NaoEncontrado, "Ferramenta desconhecida: #{nome}"
       end
+    end
+
+    # O clique no "Confirmar" de uma anotação proposta: tudo é validado de novo, com quem clica, e agora grava.
+    def confirma_diario(proposta)
+      e = (proposta.respond_to?(:to_unsafe_h) ? proposta.to_unsafe_h : proposta.to_h).deep_stringify_keys
+      acao = e['acao'].to_s
+      raise NaoEncontrado, 'Proposta inválida.' unless ACOES_DO_DIARIO.include?(acao)
+
+      send(acao, e.slice(*CAMPOS_DO_DIARIO), grava: true)
     end
 
     # As próximas sessões para o CONTEXTO (sem a ferramenta): a pergunta mais comum já vem respondida.
@@ -302,7 +316,14 @@ module Assistente
         fixada: n.pinned || nil, atualizada: n.updated_at.to_date.iso8601 }.compact
     end
 
-    def anota(e)
+    # O diário pelo modelo só PROPÕE (03/12/2026, como a agenda e a Wiki): valida sem gravar e devolve o cartão.
+    def propoe_no_diario(acao, entrada)
+      limpa = entrada.to_h.deep_stringify_keys.slice(*CAMPOS_DO_DIARIO).reject { |_, v| v.nil? || v == '' }
+      { tipo: 'diario', proposta: limpa.merge('acao' => acao), resumo: send(acao, limpa, grava: false),
+        aviso: 'Nada foi gravado ainda: a pessoa confirma no botão do chat.' }
+    end
+
+    def anota(e, grava:)
       grupo = grupos_onde_anota.find_by(id: e['grupo_id'])
       unless grupo
         raise NaoEncontrado, 'Você só pode anotar nas campanhas onde tem personagem. Grupos onde pode: ' \
@@ -314,9 +335,11 @@ module Assistente
         kind: TIPOS.fetch(e['tipo'].to_s, 'note'), schedule: sessao_do_grupo(grupo, e['sessao_id']),
         visibility: mestre? && e['so_do_mestre'] ? :dm_only : :group, pinned: mestre? && e['fixar'] ? true : false
       )
-      raise NaoEncontrado, nota.errors.full_messages.to_sentence unless nota.save
+      raise NaoEncontrado, nota.errors.full_messages.to_sentence unless nota.valid?
+      return "Anotar \"#{nota.title.presence || 'sem título'}\" no diário de #{grupo.name}." unless grava
 
-      { gravada: nota_em_json(nota), grupo: grupo.name }
+      nota.save!
+      { gravada: nota_em_json(nota), grupo: grupo.name, caminho: "/groups/#{grupo.id}" }
     end
 
     # A sessão tem que ser DESTE grupo; sem id, a em andamento dele (se houver).
@@ -328,7 +351,7 @@ module Assistente
       end
     end
 
-    def atualiza_nota(e)
+    def atualiza_nota(e, grava:)
       nota = CampaignNote.where(group_id: grupos_onde_anota.select(:id)).visible_to(@user).find_by(id: e['nota_id'])
       raise NaoEncontrado, 'Nota não encontrada (ou você não pode mudá-la).' unless nota
       raise NaoEncontrado, 'Você só pode mudar as suas próprias notas.' unless mestre? || nota.user_id == @user.id
@@ -337,9 +360,14 @@ module Assistente
       corpo = e['modo'].to_s == 'substitui' ? texto : [nota.body.to_s.strip.presence, texto].compact.join("\n\n")
       nota.title = e['titulo'].to_s.strip.first(200) if e['titulo'].present?
       nota.body = corpo
-      raise NaoEncontrado, nota.errors.full_messages.to_sentence unless nota.save
+      raise NaoEncontrado, nota.errors.full_messages.to_sentence unless nota.valid?
+      unless grava
+        jeito = e['modo'].to_s == 'substitui' ? 'Trocar o texto de' : 'Acrescentar à'
+        return "#{jeito} nota \"#{nota.title.presence || "##{nota.id}"}\" no diário de #{nota.group.name}."
+      end
 
-      { atualizada: nota_em_json(nota), grupo: nota.group.name }
+      nota.save!
+      { atualizada: nota_em_json(nota), grupo: nota.group.name, caminho: "/groups/#{nota.group_id}" }
     end
 
     def corta(texto)

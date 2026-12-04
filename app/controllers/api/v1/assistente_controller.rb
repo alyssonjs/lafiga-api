@@ -9,7 +9,7 @@ module Api
     # está em `Assistente::Responde`. Cada fala do ZaraGod volta com a `assinatura` dela; sem ela, o servidor a descarta.
     #
     # POST /api/v1/assistente/confirmar { proposta: { acao: 'marca'|'remarca'|'cancela'|'cria_secao'|'edita_secao'|
-    #   'cria_pagina'|'edita_pagina', ... } }
+    #   'cria_pagina'|'edita_pagina'|'anota'|'atualiza_nota', ... } }
     # → 200 { resultado: { marcada:, cancelada: } }: o clique no "Confirmar" de uma ação proposta no chat. Tudo é
     # revalidado com as permissões de quem clica (`Assistente::AgendaDoUsuario#confirma`).
     class AssistenteController < ApplicationController
@@ -34,8 +34,11 @@ module Api
       end
 
       def confirmar
+        acao = params.dig(:proposta, :acao).to_s
         resultado =
-          if Assistente::WikiDoMestre::ACOES.include?(params.dig(:proposta, :acao).to_s)
+          if Assistente::DadosDoUsuario::ACOES_DO_DIARIO.include?(acao)
+            Assistente::DadosDoUsuario.new(@current_user).confirma_diario(diario_params)
+          elsif Assistente::WikiDoMestre::ACOES.include?(acao)
             # Os `dados` da página são formato aberto (como no `WikiArticlesController#data_param`): o serviço
             # recorta os campos de topo e só aceita texto ou lista de textos dentro de `dados`.
             Assistente::WikiDoMestre.new(@current_user).confirma(params.require(:proposta).to_unsafe_h)
@@ -51,6 +54,10 @@ module Api
 
       def assistente_params
         params.permit(:pergunta, :pagina, mensagens: %i[role content assinatura])
+      end
+
+      def diario_params
+        params.require(:proposta).permit(:acao, *Assistente::DadosDoUsuario::CAMPOS_DO_DIARIO)
       end
 
       def proposta_params
