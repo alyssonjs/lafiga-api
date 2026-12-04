@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_03_130000) do
+ActiveRecord::Schema.define(version: 2026_12_04_150000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -51,6 +51,16 @@ ActiveRecord::Schema.define(version: 2026_12_03_130000) do
     t.bigint "updated_by_id"
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
+  end
+
+  create_table "assistente_mensagens", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "role", null: false
+    t.text "content", null: false
+    t.string "assinatura"
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["user_id", "id"], name: "index_assistente_mensagens_on_user_id_and_id"
   end
 
   create_table "assistente_usos", force: :cascade do |t|
@@ -1148,6 +1158,7 @@ ActiveRecord::Schema.define(version: 2026_12_03_130000) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "assistente_configuracoes", "users", column: "updated_by_id"
+  add_foreign_key "assistente_mensagens", "users"
   add_foreign_key "assistente_usos", "users"
   add_foreign_key "battle_maps", "groups"
   add_foreign_key "battle_maps", "users"

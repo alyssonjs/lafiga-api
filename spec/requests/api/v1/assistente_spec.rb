@@ -148,4 +148,32 @@ RSpec.describe 'Api::V1::AssistenteController', type: :request do
     expect(response.parsed_body.dig('resultado', 'caminho')).to eq("/sessions/#{sessao.id}#diario")
     expect(grupo.campaign_notes.pluck(:title)).to eq(['O dragão'])
   end
+
+  describe 'a conversa guardada (04/12/2026)' do
+    it 'guarda a pergunta e a resposta, e devolve as últimas 20 com tem_mais' do
+      post '/api/v1/assistente', params: { mensagens: [{ role: 'user', content: 'Vantagem anula?' }] },
+                                 headers: bearer_headers_for(user)
+      expect(AssistenteMensagem.where(user: user).pluck(:role, :content))
+        .to eq([%w[user Vantagem\ anula?], ['assistant', 'Sim: a vantagem anula a desvantagem.']])
+
+      22.times { |i| AssistenteMensagem.create!(user: user, role: 'user', content: "p#{i}") }
+      get '/api/v1/assistente/mensagens', headers: bearer_headers_for(user)
+      corpo = response.parsed_body
+      expect(corpo['mensagens'].size).to eq(20)
+      expect(corpo['mensagens'].last['content']).to eq('p21')
+      expect(corpo['tem_mais']).to be(true)
+
+      get '/api/v1/assistente/mensagens', params: { antes: corpo['mensagens'].first['id'] }, headers: bearer_headers_for(user)
+      expect(response.parsed_body['mensagens'].map { |m| m['content'] })
+        .to eq(['Vantagem anula?', 'Sim: a vantagem anula a desvantagem.', 'p0', 'p1'])
+      expect(response.parsed_body['tem_mais']).to be(false)
+    end
+
+    it 'expurga as mais antigas a partir de 500' do
+      stub_const('AssistenteMensagem::GUARDADAS', 4)
+      3.times { |i| AssistenteMensagem.create!(user: user, role: 'user', content: "velha#{i}") }
+      AssistenteMensagem.guarda_a_troca!(user, 'nova', { texto: 'resposta', assinatura: 'x' })
+      expect(AssistenteMensagem.where(user: user).order(:id).pluck(:content)).to eq(%w[velha1 velha2 nova resposta])
+    end
+  end
 end

@@ -12,6 +12,9 @@ module Api
     #   'cria_pagina'|'edita_pagina'|'anota'|'atualiza_nota', ... } }
     # → 200 { resultado: { marcada:, cancelada: } }: o clique no "Confirmar" de uma ação proposta no chat. Tudo é
     # revalidado com as permissões de quem clica (`Assistente::AgendaDoUsuario#confirma`).
+    #
+    # GET /api/v1/assistente/mensagens?antes=<id>&limite=20 → 200 { mensagens: [{ id, role, content, assinatura }],
+    # tem_mais: } (04/12/2026): a conversa guardada (`AssistenteMensagem`), as últimas antes de `antes`.
     class AssistenteController < ApplicationController
       before_action :authorize_request
 
@@ -22,6 +25,7 @@ module Api
           mensagens: assistente_params[:mensagens],
           pagina: assistente_params[:pagina]
         )
+        AssistenteMensagem.guarda_a_troca!(@current_user, pergunta_da_troca, resposta)
         json_response({ resposta: resposta }, :created)
       rescue Assistente::Responde::PerguntaInvalida => e
         json_response({ errors: e.message }, :unprocessable_entity)
@@ -31,6 +35,10 @@ module Api
         json_response({ errors: e.message }, :unprocessable_entity)
       rescue Assistente::Responde::Indisponivel => e
         json_response({ errors: e.message }, :service_unavailable)
+      end
+
+      def mensagens
+        json_response(AssistenteMensagem.pagina(@current_user, antes: params[:antes], limite: params[:limite] || AssistenteMensagem::PAGINA))
       end
 
       def confirmar
@@ -51,6 +59,12 @@ module Api
       end
 
       private
+
+      # A pergunta nova como o usuário escreveu (a última `user` do histórico), para guardar na conversa.
+      def pergunta_da_troca
+        ultima = Array(assistente_params[:mensagens]).reverse.find { |m| m[:role].to_s == 'user' }
+        (ultima ? ultima[:content] : assistente_params[:pergunta]).to_s.strip
+      end
 
       def assistente_params
         params.permit(:pergunta, :pagina, mensagens: %i[role content assinatura])
