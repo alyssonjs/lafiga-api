@@ -199,4 +199,20 @@ RSpec.describe CharacterDraftPayloadBuilder do
       expect(wizard['meta']['alignmentKey']).to eq('lawful-evil')
     end
   end
+
+  describe 'magias do rascunho em cada nível (como o front)' do
+    it 'espelha truques e conhecidas do spellSelections no nível 1 e nos níveis 2+' do
+      blast = create(:spell, name: 'Rajada Mística', level: 0)
+      char = create(:character, user: user, status: :draft, draft_data: build_draft(
+        'level' => 2, 'levelChoices' => [{ 'level' => 2, 'hp' => 5 }],
+        'spellSelections' => { 'cantrips' => [blast.id.to_s], 'known' => ['999999'], 'prepared' => [] }
+      ))
+      picks = described_class.build(char)['wizard']['klass']['classPicksByLevel']
+      %w[1 2].each do |lv|
+        expect(picks[lv]['cantrips']).to eq([{ 'id' => blast.id.to_s, 'name' => 'Rajada Mística', 'level' => 0 }])
+        expect(picks[lv]['spells']).to eq([{ 'id' => '999999', 'name' => '999999' }])
+      end
+      expect(picks['2']['hp']).to eq(5)
+    end
+  end
 end

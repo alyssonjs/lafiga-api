@@ -203,7 +203,34 @@ class CharacterDraftPayloadBuilder
       # escolhas (ex.: pericias do Perito).
       out[lv.to_s] = LevelChoiceNormalizer.normalize_row(row).except('level')
     end
+    mirror_spell_selections!(out)
     out
+  end
+
+  # Como o front (`buildClassPicksByLevel` em draftToProvisionPayload.ts): a seleção
+  # CUMULATIVA de magias vai em cada linha (o nível 1 e os níveis 2+). O provision e o
+  # LevelUpGuardService só leem `per_level[N].cantrips/spells`; sem isso o rascunho do
+  # servidor criava o Bruxo sem a Rajada Mística e o guard da Explosão Agonizante barrava
+  # (rascunho 190, 03/12/2026).
+  def mirror_spell_selections!(out)
+    sel = draft['spellSelections']
+    return unless sel.is_a?(Hash)
+
+    wizard = klass_api_index.to_s == 'wizard'
+    known = wizard && sel['spellbook'].is_a?(Array) ? sel['spellbook'] : Array(sel['known']) + Array(sel['spellbook'])
+    patch = {
+      'cantrips' => spell_rows(sel['cantrips']),
+      'spells'   => spell_rows(known.uniq),
+      'prepared' => spell_rows(sel['prepared'])
+    }
+    out.each { |_lv, row| row.merge!(patch) if row.is_a?(Hash) }
+  end
+
+  def spell_rows(ids)
+    ids = Array(ids).map(&:to_s).reject(&:blank?)
+    by_id = Spell.where(id: ids.grep(/\A\d+\z/).map(&:to_i)).pluck(:id, :name, :level)
+                 .to_h { |id, name, level| [id.to_s, { 'name' => name, 'level' => level }] }
+    ids.map { |id| { 'id' => id }.merge(by_id[id] || { 'name' => id }) }
   end
 
   def equipment_block
