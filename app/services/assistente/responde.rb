@@ -72,8 +72,9 @@ module Assistente
       new(**kwargs).call
     end
 
-    def initialize(user:, pergunta: nil, mensagens: nil, pagina: nil, client: nil)
+    def initialize(user:, pergunta: nil, mensagens: nil, pagina: nil, anexos: nil, client: nil)
       @user = user
+      @anexos = anexos
       @mensagens = normaliza(mensagens.presence || [{ role: 'user', content: pergunta }])
       @pergunta = @mensagens.last&.dig(:content).to_s
       @pagina = pagina.to_s.strip.first(200).presence
@@ -85,6 +86,7 @@ module Assistente
       raise PerguntaInvalida, 'Escreva a pergunta.' if @pergunta.empty?
       raise PerguntaInvalida, "A pergunta passa de #{PERGUNTA_MAXIMA} caracteres." if @pergunta.length > PERGUNTA_MAXIMA
 
+      @blocos_dos_anexos = Anexos.blocos(@anexos)
       usadas = AssistenteUso.where(user: @user).do_tipo(tipo).de_hoje.count
       raise LimiteAtingido, "Você já fez os #{limite} pedidos de hoje. Volte amanhã." if usadas >= limite
 
@@ -278,12 +280,15 @@ module Assistente
       lista
     end
 
-    # A página onde o usuário está vai na pergunta nova (não no sistema, para não quebrar o cache).
+    # A página onde o usuário está vai na pergunta nova (não no sistema, para não quebrar o cache); os anexos
+    # (imagens, PDFs, planilhas: `Anexos`) também, antes do texto.
     def mensagens_para_o_claude
-      return @mensagens unless @pagina
+      return @mensagens unless @pagina || @blocos_dos_anexos.present?
 
       *antes, ultima = @mensagens
-      antes + [{ role: 'user', content: "[O usuário está na página #{@pagina}]\n\n#{ultima[:content]}" }]
+      texto = @pagina ? "[O usuário está na página #{@pagina}]\n\n#{ultima[:content]}" : ultima[:content]
+      conteudo = @blocos_dos_anexos.present? ? [*@blocos_dos_anexos, { type: 'text', text: texto }] : texto
+      antes + [{ role: 'user', content: conteudo }]
     end
 
     def executa_leitura(chamada)

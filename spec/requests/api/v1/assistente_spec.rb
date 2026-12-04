@@ -176,4 +176,78 @@ RSpec.describe 'Api::V1::AssistenteController', type: :request do
       expect(AssistenteMensagem.where(user: user).order(:id).pluck(:content)).to eq(%w[velha1 velha2 nova resposta])
     end
   end
+
+  describe 'os anexos: imagem, PDF e planilha (04/12/2026)' do
+    let(:pedidos) { [] }
+
+    before do
+      allow(client.messages).to receive(:create) { |**pedido| pedidos << pedido; resposta_do_claude }
+    end
+
+    # Um ZIP mínimo (deflate cru), como o Excel salva o XLSX.
+    def zip(arquivos)
+      locais = +''.b
+      central = +''.b
+      arquivos.each do |nome, conteudo|
+        deflator = Zlib::Deflate.new(Zlib::DEFAULT_COMPRESSION, -Zlib::MAX_WBITS)
+        compactado = deflator.deflate(conteudo, Zlib::FINISH)
+        deflator.close
+        cabeca = [8, 0, 0, Zlib.crc32(conteudo), compactado.bytesize, conteudo.bytesize, nome.bytesize, 0].pack('vvvVVVvv')
+        central << "PK\x01\x02".b << [20, 20, 0].pack('vvv') << cabeca << [0, 0, 0, 0, locais.bytesize].pack('vvvVV') << nome.b
+        locais << "PK\x03\x04".b << [20, 0].pack('vv') << cabeca << nome.b << compactado
+      end
+      locais + central + "PK\x05\x06".b + [0, 0, arquivos.size, arquivos.size, central.bytesize, locais.bytesize, 0].pack('vvvvVVv')
+    end
+
+    def anexo(nome, bytes)
+      { nome: nome, tipo: 'qualquer', dados: Base64.strict_encode64(bytes) }
+    end
+
+    def pergunta_com(*anexos)
+      post '/api/v1/assistente', params: { mensagens: [{ role: 'user', content: 'Leia o anexo.' }], anexos: anexos },
+                                 as: :json, headers: bearer_headers_for(user)
+    end
+
+    it 'imagem e PDF viram blocos antes do texto; a conversa guarda só os nomes' do
+      png = "\x89PNG\r\n\x1A\n".b + 'resto'.b
+      pergunta_com(anexo('mapa.png', png), anexo('ficha.pdf', '%PDF-1.4 conteudo'))
+
+      expect(response).to have_http_status(:created)
+      conteudo = pedidos.last[:messages].last[:content]
+      expect(conteudo.map { |b| b[:type] }).to eq(%w[image document text])
+      expect(conteudo[0][:source]).to include(media_type: 'image/png', data: Base64.strict_encode64(png))
+      expect(conteudo[1]).to include(title: 'ficha.pdf')
+      expect(conteudo[1][:source][:media_type]).to eq('application/pdf')
+      expect(conteudo[2][:text]).to eq('Leia o anexo.')
+      expect(AssistenteMensagem.where(user: user, role: 'user').last.content).to eq("📎 mapa.png, ficha.pdf\n\nLeia o anexo.")
+    end
+
+    it 'a planilha XLSX vira CSV por aba (strings compartilhadas, células puladas)' do
+      ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+      xlsx = zip(
+        'xl/workbook.xml' => %(<workbook #{ns} xmlns:r="r"><sheets><sheet name="Loot" sheetId="1" r:id="rId1"/></sheets></workbook>),
+        'xl/_rels/workbook.xml.rels' => '<Relationships xmlns="x"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+        'xl/sharedStrings.xml' => %(<sst #{ns}><si><t>Item</t></si><si><t>Ouro, PO</t></si><si><t>Espada</t></si></sst>),
+        'xl/worksheets/sheet1.xml' => %(<worksheet #{ns}><sheetData>) +
+          '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row>' \
+          '<row r="2"><c r="A2" t="s"><v>2</v></c><c r="C2"><v>15</v></c></row></sheetData></worksheet>'
+      )
+      pergunta_com(anexo('tesouro.xlsx', xlsx))
+
+      expect(response).to have_http_status(:created)
+      documento = pedidos.last[:messages].last[:content].first
+      expect(documento).to include(type: 'document', title: 'tesouro.xlsx')
+      expect(documento[:source]).to include(type: 'text', data: "## Aba: Loot\nItem,,\"Ouro, PO\"\nEspada,,15")
+    end
+
+    it 'tipo desconhecido ou anexos demais: 422 sem chamar o Claude' do
+      pergunta_com(anexo('virus.exe', "MZ\x90\x00".b))
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['errors']).to include('Não sei ler virus.exe')
+
+      pergunta_com(*Array.new(6) { |i| anexo("n#{i}.txt", 'oi') })
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(pedidos).to be_empty
+    end
+  end
 end

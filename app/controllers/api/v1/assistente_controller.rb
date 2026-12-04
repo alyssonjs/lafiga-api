@@ -23,7 +23,8 @@ module Api
           user: @current_user,
           pergunta: assistente_params[:pergunta],
           mensagens: assistente_params[:mensagens],
-          pagina: assistente_params[:pagina]
+          pagina: assistente_params[:pagina],
+          anexos: assistente_params[:anexos]
         )
         AssistenteMensagem.guarda_a_troca!(@current_user, pergunta_da_troca, resposta)
         json_response({ resposta: resposta }, :created)
@@ -63,11 +64,13 @@ module Api
       # A pergunta nova como o usuário escreveu (a última `user` do histórico), para guardar na conversa.
       def pergunta_da_troca
         ultima = Array(assistente_params[:mensagens]).reverse.find { |m| m[:role].to_s == 'user' }
-        (ultima ? ultima[:content] : assistente_params[:pergunta]).to_s.strip
+        texto = (ultima ? ultima[:content] : assistente_params[:pergunta]).to_s.strip
+        nomes = Assistente::Anexos.nomes(assistente_params[:anexos])
+        nomes.empty? ? texto : "📎 #{nomes.join(', ')}\n\n#{texto}"
       end
 
       def assistente_params
-        params.permit(:pergunta, :pagina, mensagens: %i[role content assinatura])
+        params.permit(:pergunta, :pagina, mensagens: %i[role content assinatura], anexos: %i[nome tipo dados])
       end
 
       def diario_params
