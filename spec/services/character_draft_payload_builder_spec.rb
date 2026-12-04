@@ -168,4 +168,35 @@ RSpec.describe CharacterDraftPayloadBuilder do
       expect(bonuses['str']).to eq(5)
     end
   end
+
+  # Rascunho com ids do catálogo ESTÁTICO do front (o 190 de produção): antes
+  # dava "faltam race, class" e o slug da sub-raça virava sub_race_id 0 (FK).
+  describe 'ids do catálogo estático (slug, cl-N, bg-N, al-N)' do
+    it 'traduz para os api_index e nunca passa slug como id' do
+      char = create(:character, user: user, status: :draft, draft_data: build_draft(
+        'selectedRace' => { 'id' => 'tiefling' }, '_raceId' => 'tiefling',
+        'selectedSubrace' => { 'id' => 'abissal' },
+        'selectedClass' => { 'id' => 'cl-3' }, '_classId' => 'cl-3',
+        'selectedBackground' => { 'id' => 'folk-hero', 'name' => 'Herói do Povo' },
+        '_bgId' => 'folk-hero', '_bgName' => 'Herói do Povo',
+        'selectedAlignment' => { 'id' => 'lawful-evil' }, '_alignId' => 'lawful-evil'
+      ))
+      wizard = described_class.build(char)['wizard']
+      expect(wizard['race']).to include('ruleId' => 'tiefling', 'subRuleId' => 'abissal')
+      expect(wizard['race']).not_to have_key('raceId')
+      expect(wizard['race']).not_to have_key('subRaceId')
+      expect(wizard['klass']['klassRuleSlug']).to eq('warlock')
+      expect(wizard['background']).to include('backgroundKey' => 'folk-hero', 'backgroundName' => 'Herói do Povo')
+      expect(wizard['meta']['alignmentKey']).to eq('lawful-evil')
+    end
+
+    it 'mapeia os ids bg-N e al-N do catálogo antigo' do
+      char = create(:character, user: user, status: :draft, draft_data: build_draft(
+        '_bgId' => 'bg-11', 'selectedAlignment' => { 'id' => 'al-7' }
+      ))
+      wizard = described_class.build(char)['wizard']
+      expect(wizard['background']['backgroundKey']).to eq('folk-hero')
+      expect(wizard['meta']['alignmentKey']).to eq('lawful-evil')
+    end
+  end
 end
