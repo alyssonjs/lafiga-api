@@ -16,7 +16,20 @@ class Api::V1::Public::WikiArticlesController < ApplicationController
     scope = WikiArticle.ordered
     scope = scope.in_section(params[:section]) if params[:section].present?
 
-    articles = scope.map(&:as_payload)
+    leitor = leitor_opcional
+    articles = scope.map { |a| a.as_payload(leitor) }
     render json: { wiki_articles: articles, meta: { total: articles.length } }, status: :ok
+  end
+
+  private
+
+  # A leitura é aberta; o token, quando vem, só serve para mostrar os segredos do mestre a quem escreve na wiki
+  # (`WikiArticle#as_payload`). Token ruim ou ausente = visitante, nunca erro.
+  def leitor_opcional
+    return if request.headers['Authorization'].blank?
+
+    ApiRequestAuth.call(request.headers).result
+  rescue StandardError
+    nil
   end
 end

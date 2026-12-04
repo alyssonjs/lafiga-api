@@ -48,6 +48,7 @@ RUN apt-get update -qq \
       postgresql-client \
       tzdata \
       curl \
+      imagemagick \
  && rm -rf /var/lib/apt/lists/*
 
 # Non-root user

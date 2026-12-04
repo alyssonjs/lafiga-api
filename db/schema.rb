@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_04_150000) do
+ActiveRecord::Schema.define(version: 2026_12_05_100000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -1156,6 +1156,23 @@ ActiveRecord::Schema.define(version: 2026_12_04_150000) do
     t.index ["slug"], name: "index_wiki_sections_on_slug", unique: true
   end
 
+  create_table "wiki_versoes", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "alvo", null: false
+    t.string "acao", null: false
+    t.string "secao", null: false
+    t.string "slug"
+    t.string "resumo", null: false
+    t.jsonb "antes"
+    t.jsonb "depois", null: false
+    t.string "origem", default: "zaragod", null: false
+    t.datetime "desfeita_em"
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["created_at"], name: "index_wiki_versoes_on_created_at"
+    t.index ["secao", "slug", "id"], name: "index_wiki_versoes_on_secao_and_slug_and_id"
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "assistente_configuracoes", "users", column: "updated_by_id"
   add_foreign_key "assistente_mensagens", "users"
@@ -1229,4 +1246,5 @@ ActiveRecord::Schema.define(version: 2026_12_04_150000) do
   add_foreign_key "sub_klass_levels", "sub_klasses"
   add_foreign_key "sub_klasses", "klasses"
   add_foreign_key "sub_races", "races"
+  add_foreign_key "wiki_versoes", "users"
 end

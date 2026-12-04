@@ -39,14 +39,36 @@ class WikiArticle < ApplicationRecord
   # ⚠️ `id` aqui é o SLUG, não a chave primária: é ele que as páginas usam para
   # navegar (`/wiki/deuses/editar/god-01`) e que o `data.id` do seed carregava.
   # Devolver o id numérico do banco quebraria todo link já guardado.
-  def as_payload
+  # `leitor`: quem pede. Os SEGREDOS DO MESTRE (os blocos `:::segredo … :::` do texto, 05/12/2026) só vão a quem
+  # escreve na wiki (DM, Admin, Editor: `may_edit_content?`); para o resto, o bloco some do texto. Quem edita precisa
+  # ver o segredo, senão gravaria a página sem ele.
+  def as_payload(leitor = nil)
+    dados = (data || {}).merge('id' => slug)
+    dados = self.class.sem_segredos(dados) unless self.class.ve_segredos?(leitor)
     {
       id: slug,
       section: section,
       position: position,
-      data: (data || {}).merge('id' => slug),
+      data: dados,
       updated_at: updated_at
     }
+  end
+
+  # O bloco de segredo, do `:::segredo` ao `:::` que o fecha (ou ao fim do texto, se não fechar).
+  SEGREDO = /^[ \t]*:::segredo\b.*?(?:^[ \t]*:::[ \t]*$\n?|\z)/m.freeze
+
+  def self.ve_segredos?(leitor)
+    leitor.present? && leitor.may_edit_content?
+  end
+
+  def self.sem_segredos(dados)
+    (dados || {}).transform_values do |valor|
+      case valor
+      when String then valor.gsub(SEGREDO, '').strip
+      when Array then valor.map { |v| v.is_a?(String) ? v.gsub(SEGREDO, '').strip : v }
+      else valor
+      end
+    end
   end
 
   private

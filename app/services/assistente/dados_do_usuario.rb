@@ -16,6 +16,7 @@ module Assistente
   class DadosDoUsuario
     LIMITE = 20
     CORTE = 800
+    CORTE_INTEIRO = 6_000 # o resumo da sessão para a crônica (`inteiro: true`)
     STATUS_ABERTOS = %w[reserved waiting in_progress].freeze
 
     FERRAMENTAS = [
@@ -70,13 +71,16 @@ module Assistente
         name: 'notas_da_campanha',
         description: 'O diário de UMA campanha (grupo): as anotações que o usuário pode ver e os resumos e destaques ' \
                      'das sessões desse grupo. Use para lembrar o que o grupo descobriu e para montar um resumo da ' \
-                     'trama. Nunca junte grupos diferentes.',
+                     'trama. Nunca junte grupos diferentes. Com `sessao_id`, só as notas e o resumo dessa sessão; ' \
+                     'com `inteiro: true`, o resumo da sessão sem corte (para escrever a crônica dela).',
         input_schema: {
           type: 'object',
           properties: {
             grupo_id: { type: 'integer' },
             tipo: { type: 'string', enum: TIPOS.keys, description: 'Só deste tipo (opcional).' },
-            termo: { type: 'string', description: 'Parte do título ou do texto (opcional).' }
+            termo: { type: 'string', description: 'Parte do título ou do texto (opcional).' },
+            sessao_id: { type: 'integer', description: 'Só desta sessão (opcional).' },
+            inteiro: { type: 'boolean', description: 'O resumo das sessões sem o corte curto.' }
           },
           required: %w[grupo_id]
         }
@@ -231,7 +235,7 @@ module Assistente
       raise NaoEncontrado, 'Sessão não encontrada (ou você não pode vê-la).' unless s
 
       dados = resumo_da_sessao(s).merge(
-        resumo: corta(s.summary).presence, xp: s.xp_awarded, destaques: Array(s.highlights).first(10),
+        resumo: corta(s.summary, limite).presence, xp: s.xp_awarded, destaques: Array(s.highlights).first(10),
         inicio: s.started_at&.iso8601, fim: s.ended_at&.iso8601
       ).compact
       dados[:notas_do_mestre] = corta(s.dm_notes) if s.dm_notes.present? && ScheduleSerializer.dm_notes_visible_to_user?(@user, s)
@@ -302,6 +306,11 @@ module Assistente
       sessoes = grupo.schedules.joins(:date_dimension).where.not(summary: [nil, '']).or(
         grupo.schedules.joins(:date_dimension).where("schedules.highlights <> '[]'::jsonb")
       ).order('date_dimensions.date DESC').limit(10)
+      if e['sessao_id'].present?
+        notas = notas.where(schedule_id: e['sessao_id'])
+        sessoes = sessoes.where(id: e['sessao_id'])
+      end
+      limite = ActiveModel::Type::Boolean.new.cast(e['inteiro']) ? CORTE_INTEIRO : CORTE
       {
         grupo: { id: grupo.id, nome: grupo.name, diario: caminho_do_diario(grupo) },
         notas: notas.pinned_first.limit(60).map { |n| nota_em_json(n) },
@@ -380,9 +389,9 @@ module Assistente
       { atualizada: nota_em_json(nota), grupo: nota.group.name, caminho: caminho_do_diario(nota.group, nota.schedule) }
     end
 
-    def corta(texto)
+    def corta(texto, limite = CORTE)
       limpo = ActionController::Base.helpers.strip_tags(texto.to_s).gsub(/\s+/, ' ').strip
-      limpo.length > CORTE ? "#{limpo.first(CORTE)}…" : limpo
+      limpo.length > limite ? "#{limpo.first(limite)}…" : limpo
     end
   end
 end

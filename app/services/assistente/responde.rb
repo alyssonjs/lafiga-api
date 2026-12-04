@@ -129,7 +129,7 @@ module Assistente
 
     def self.regras_da_casa
       WikiArticle.where(section: SECAO_DAS_REGRAS).order(:position, :id).map do |artigo|
-        dados = artigo.data || {}
+        dados = WikiArticle.sem_segredos(artigo.data)
         corpo = [dados['summary'], dados['description']].map { |t| t.to_s.strip }.reject(&:empty?).uniq.join("\n")
         "### #{dados['title'].presence || artigo.slug}\n#{corpo}"
       end
@@ -213,22 +213,33 @@ module Assistente
     end
 
     # Todas as rodadas sem texto (só leituras, ou o pensamento comeu os tokens): uma rodada a mais, sem ferramentas,
-    # pedindo a resposta em texto. Os tokens dela somam no mesmo uso.
+    # pedindo a resposta em texto. O pedido vai SEMPRE (04/12/2026): reenviar a mesma conversa (terminada no
+    # `tool_result`) devolvia o mesmo vazio. Se a rodada parou no teto, a extra tem o dobro. Os tokens somam no uso.
+    PEDIDO_DO_TEXTO = 'Responda agora, em texto, com o que você já leu.'
+
     def pede_o_texto(conversa, mensagem)
+      Rails.logger.warn("[assistente] resposta sem texto: stop_reason=#{mensagem.stop_reason} "                         "output_tokens=#{mensagem.usage&.output_tokens.to_i}")
       blocos = blocos_de(mensagem)
       conversa << { role: 'assistant', content: blocos } if blocos.any? && blocos.none? { |b| b[:type] == 'tool_use' }
-      conversa << { role: 'user', content: 'Responda agora, em texto, com o que você já leu.' } unless conversa.last[:role] == 'user'
-      extra = pergunta_ao_claude(conversa, ultima: true)
+      if conversa.last[:role] == 'user'
+        ultima = conversa.pop
+        conteudo = ultima[:content].is_a?(Array) ? ultima[:content] : [{ type: 'text', text: ultima[:content].to_s }]
+        conversa << ultima.merge(content: conteudo + [{ type: 'text', text: PEDIDO_DO_TEXTO }])
+      else
+        conversa << { role: 'user', content: PEDIDO_DO_TEXTO }
+      end
+      teto = mensagem.stop_reason == :max_tokens ? max_tokens * 2 : max_tokens
+      extra = pergunta_ao_claude(conversa, ultima: true, teto: teto)
       soma_uso!(extra)
       texto_de(extra)
     end
 
     # Na última rodada as ferramentas continuam declaradas (a conversa já tem chamadas), mas com `tool_choice: none`:
     # o Claude responde com o que já leu.
-    def pergunta_ao_claude(conversa, ultima: false)
+    def pergunta_ao_claude(conversa, ultima: false, teto: max_tokens)
       pedido = {
         model: modelo.to_sym,
-        max_tokens: max_tokens,
+        max_tokens: teto,
         output_config: { effort: esforco },
         system_: prompt_do_sistema,
         messages: conversa

@@ -123,6 +123,28 @@ RSpec.describe 'Api::V1::AssistenteController', type: :request do
     expect(AssistenteMensagem.last.content).to eq(Assistente::Responde::RESPOSTA_VAZIA)
   end
 
+  it 'leu a wiki e voltou vazia no teto: a rodada extra leva o pedido do texto junto do tool_result e o dobro do teto' do
+    uso = double(input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 0, cache_creation_input_tokens: 0)
+    leitura = double(type: :tool_use, id: 'tu_1', name: 'secoes_da_wiki', input: {})
+    pedidos = []
+    respostas = [double(stop_reason: :tool_use, model: :'claude-sonnet-5-5', content: [leitura], usage: uso),
+                 double(stop_reason: :max_tokens, model: :'claude-sonnet-5-5', content: [], usage: uso),
+                 double(stop_reason: :end_turn, model: :'claude-sonnet-5-5',
+                        content: [double(type: :text, text: 'Naali, a dos rios.')], usage: uso)]
+    messages = double
+    allow(messages).to receive(:create) { |**p| pedidos << Marshal.load(Marshal.dump(p.except(:tools))); respostas.shift }
+    allow(Anthropic::Client).to receive(:new).and_return(double(messages: messages))
+
+    post '/api/v1/assistente', params: { pergunta: 'Quero saber mais sobre Naali' }, headers: bearer_headers_for(user)
+    expect(response.parsed_body['resposta']['texto']).to eq('Naali, a dos rios.')
+    expect(pedidos.size).to eq(3)
+    ultima = pedidos.last[:messages].last
+    expect(ultima[:content].map { |b| b[:type] }).to eq(%w[tool_result text])
+    expect(ultima[:content].last[:text]).to eq(Assistente::Responde::PEDIDO_DO_TEXTO)
+    expect(pedidos.last[:max_tokens]).to eq(pedidos[1][:max_tokens] * 2)
+    expect(pedidos.last[:tool_choice]).to eq(type: :none)
+  end
+
   it 'no limite do dia: 429 sem chamar a API' do
     2.times { AssistenteUso.create!(user: user, modelo: 'claude-sonnet-5-5') }
 

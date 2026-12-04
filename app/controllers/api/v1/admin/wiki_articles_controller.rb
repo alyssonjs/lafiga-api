@@ -33,7 +33,7 @@ class Api::V1::Admin::WikiArticlesController < ApplicationController
     article.position = (WikiArticle.in_section(article.section).maximum(:position) || -1) + 1
 
     if article.save
-      render json: { wiki_article: article.as_payload }, status: :created
+      render json: { wiki_article: article.as_payload(@current_user) }, status: :created
     else
       render json: { errors: article.errors.full_messages }, status: :unprocessable_entity
     end
@@ -50,7 +50,7 @@ class Api::V1::Admin::WikiArticlesController < ApplicationController
     atributos[:position] = params.dig(:wiki_article, :position) if params.dig(:wiki_article, :position).present?
 
     if @article.update(atributos)
-      render json: { wiki_article: @article.as_payload }, status: :ok
+      render json: { wiki_article: @article.as_payload(@current_user) }, status: :ok
     else
       render json: { errors: @article.errors.full_messages }, status: :unprocessable_entity
     end

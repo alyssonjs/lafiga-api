@@ -9,9 +9,11 @@ module Api
     # está em `Assistente::Responde`. Cada fala do ZaraGod volta com a `assinatura` dela; sem ela, o servidor a descarta.
     #
     # POST /api/v1/assistente/confirmar { proposta: { acao: 'marca'|'remarca'|'cancela'|'cria_secao'|'edita_secao'|
-    #   'cria_pagina'|'edita_pagina'|'anota'|'atualiza_nota', ... } }
+    #   'cria_pagina'|'edita_pagina'|'desfaz'|'anota'|'atualiza_nota', ... } }
     # → 200 { resultado: { marcada:, cancelada: } }: o clique no "Confirmar" de uma ação proposta no chat. Tudo é
     # revalidado com as permissões de quem clica (`Assistente::AgendaDoUsuario#confirma`).
+    # As da Wiki devolvem `versao:` (o id da `WikiVersao`); `{ acao: 'desfaz', versao: <id> }` desfaz aquela versão
+    # → { desfeita: {...}, caminho: } (05/12/2026, o "Desfazer" do cartão).
     #
     # GET /api/v1/assistente/mensagens?antes=<id>&limite=20 → 200 { mensagens: [{ id, role, content, assinatura }],
     # tem_mais: } (04/12/2026): a conversa guardada (`AssistenteMensagem`), as últimas antes de `antes`.

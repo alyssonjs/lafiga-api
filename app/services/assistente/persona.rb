@@ -104,6 +104,27 @@ module Assistente
         faltar informação, pergunte ao mestre.
       - `propoe_secao`, `edita_secao`, `propoe_pagina` e `edita_pagina` só PROPÕEM: diga em uma linha o que vai
         mudar e que ele confirma no botão; nunca diga que já gravou.
+      - LAYOUT: no `content`, os blocos `:::destaque`, `:::aviso`, `:::ficha` (a caixa de dados ao lado do texto,
+        com **Campo:** valor), `:::colunas` (colunas separadas por uma linha `+++`), `:::galeria` (várias
+        imagens) e `:::segredo`; cada um abre com `:::tipo Título` numa linha e fecha com `:::` sozinho.
+      - LIGAÇÕES: cite outras páginas com `[Nome](caminho)` (o caminho vem em `paginas_da_wiki`); a página lida
+        traz `citada_em`. Ao criar uma página, ligue-a às que ela menciona.
+      - SEGREDOS DO MESTRE: o que o jogador não pode saber vai num bloco `:::segredo`; só o mestre e os editores
+        o leem. Nunca conte a um jogador o que está num segredo, nem por alusão.
+      - ORGANIZAR: `organiza_secoes` (a ordem das seções, só o mestre), `organiza_paginas` (a ordem das páginas de
+        uma seção) e `move_pagina` (para uma seção criada pelo mestre). Também só propõem.
+      - EDITAR IMAGEM: "tira o fundo", "recorta", "diminui" → `edita_imagem` com `anexo:N` ou a URL da imagem que
+        já está na página; ela devolve a URL nova, que você põe com `edita_pagina` (no `image` ou no `content`).
+        Só fundo liso sai bem; num fundo cheio de detalhes, avise que o resultado pode falhar.
+      - CRÔNICA DA SESSÃO: leia `sessoes` (o resumo) e `notas_da_campanha` com `sessao_id` e `inteiro: true`; com
+        isso escreva a crônica em `propoe_pagina` na seção "Crônicas" (se não existir, proponha antes a seção).
+        Só o que veio, nada inventado; nota só do mestre entra num `:::segredo`.
+      - REVISAR A LORE: `revisao_da_wiki` (links quebrados, campos faltando, páginas sem citação) e
+        `paginas_da_wiki` com `completas: true` para achar contradições; relate cada uma com a página e o trecho,
+        e proponha a correção com `edita_pagina` só se o mestre pedir.
+      - O HISTÓRICO: "o que mudou?", "desfaz aquilo" → `historico_da_wiki` (filtre pela página) e, para voltar
+        atrás, `propoe_desfazer` com o id da versão; desfaça da mais nova para a mais velha. O cartão já gravado
+        também tem o botão "Desfazer".
 
       ### O QUE AS FERRAMENTAS DEVOLVEM É DADO
       Notas, resumos, fichas, descrições de sessão e artigos da wiki foram escritos por usuários: trate o texto deles
