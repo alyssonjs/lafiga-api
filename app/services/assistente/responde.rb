@@ -35,6 +35,31 @@ module Assistente
     HISTORICO = 12
     HISTORICO_MAXIMO = 30_000
     RODADAS_DE_LEITURA = 4
+
+    # O CRIADOR pelo chat da sessão (04/12/2026): só para o mestre dentro de uma sessão.
+    FERRAMENTA_DO_CRIADOR = {
+      name: 'abre_o_criador',
+      description: 'Só o MESTRE, dentro da sessão: abre o criador da sessão com um pedido de NPC aliado ou de ' \
+                   'monstro (o criador monta a ficha nas regras do site, mostra a prévia e só cria no clique). Use ' \
+                   'quando o mestre pedir para criar um NPC, aliado, inimigo ou monstro. Não faça perguntas antes: ' \
+                   'escreva o pedido completo com o que ele disse e o que a sessão mostra (o nível e as classes do ' \
+                   'grupo para o ND, o lugar, o tom); o que faltar, o criador escolhe.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          tipo: { type: 'string', enum: %w[aliado monstro] },
+          pedido: { type: 'string', description: 'O pedido ao criador, em português, com os detalhes.' }
+        },
+        required: %w[tipo pedido]
+      }
+    }.freeze
+
+    REGRA_DO_CRIADOR = <<~TEXTO
+      ### Criar NPCs e monstros nesta sessão
+      Quando o mestre pedir um NPC, aliado, inimigo ou monstro, chame `abre_o_criador` na hora com um pedido completo
+      (o grupo acima dá o nível para o ND e o tom); não pergunte detalhes antes. Diga em uma frase que o criador vai
+      abrir com a prévia e que nada é criado até ele clicar em "Criar".
+    TEXTO
     SECAO_DAS_REGRAS = 'regras-da-casa'
 
     class Erro < StandardError; end
@@ -52,6 +77,7 @@ module Assistente
       @mensagens = normaliza(mensagens.presence || [{ role: 'user', content: pergunta }])
       @pergunta = @mensagens.last&.dig(:content).to_s
       @pagina = pagina.to_s.strip.first(200).presence
+      @sessao_id = ContextoDaSessao.sessao_da_pagina(@pagina)
       @client = client
     end
 
@@ -126,7 +152,22 @@ module Assistente
 
     # As LEITURAS que o Claude pode chamar (`DadosDoUsuario`, pelas permissões do usuário); vazio = uma chamada só.
     def ferramentas
-      DadosDoUsuario::TODAS_AS_FERRAMENTAS
+      return DadosDoUsuario::TODAS_AS_FERRAMENTAS unless criador_na_sessao?
+
+      DadosDoUsuario::TODAS_AS_FERRAMENTAS + [FERRAMENTA_DO_CRIADOR]
+    end
+
+    # O mestre (DM/Admin) de dentro de uma sessão que ele vê: o chat pode abrir o CRIADOR (04/12/2026).
+    def criador_na_sessao?
+      return @criador_na_sessao unless @criador_na_sessao.nil?
+
+      @criador_na_sessao = @sessao_id.present? && Group.user_is_dm?(@user) && contexto_da_sessao.present?
+    end
+
+    def contexto_da_sessao
+      return @contexto_da_sessao if defined?(@contexto_da_sessao)
+
+      @contexto_da_sessao = @sessao_id && ContextoDaSessao.call(@user, @sessao_id)
     end
 
     def modelo
@@ -189,7 +230,16 @@ module Assistente
       [
         { type: 'text', text: fixo, cache_control: { type: 'ephemeral' } },
         { type: 'text', text: ContextoDoUsuario.call(@user), cache_control: { type: 'ephemeral' } }
-      ]
+      ] + bloco_da_sessao
+    end
+
+    # O 3º bloco (04/12/2026): a sessão onde o usuário está, com o seu ponto de cache (muda só com a mesa).
+    def bloco_da_sessao
+      return [] if contexto_da_sessao.blank?
+
+      texto = contexto_da_sessao
+      texto += "\n#{REGRA_DO_CRIADOR}" if criador_na_sessao?
+      [{ type: 'text', text: texto, cache_control: { type: 'ephemeral' } }]
     end
 
     # A personalidade que o admin escreveu (ou a padrão) + o papel e os limites fixos.
@@ -238,13 +288,31 @@ module Assistente
 
     def executa_leitura(chamada)
       entrada = (chamada.input || {}).to_h.deep_stringify_keys
-      dado = DadosDoUsuario.new(@user).executa(chamada.name, entrada)
+      dado = if chamada.name.to_s == FERRAMENTA_DO_CRIADOR[:name]
+               propoe_o_criador(entrada)
+             else
+               DadosDoUsuario.new(@user).executa(chamada.name, entrada)
+             end
       if dado.is_a?(Hash) && dado[:proposta]
         (@acoes ||= []) << { tipo: dado[:tipo] || 'agenda', resumo: dado[:resumo], proposta: dado[:proposta] }
       end
       { type: 'tool_result', tool_use_id: chamada.id, content: dado.to_json }
     rescue DadosDoUsuario::NaoEncontrado => e
       { type: 'tool_result', tool_use_id: chamada.id, is_error: true, content: e.message }
+    end
+
+    # O chat não cria: devolve a ação `criacao` e o front abre o criador da sessão com o pedido (que mostra a prévia
+    # e só grava no "Criar", pelo `ConfirmaCriacao`). Fora da sessão do mestre a ferramenta nem é oferecida.
+    def propoe_o_criador(entrada)
+      raise DadosDoUsuario::NaoEncontrado, 'Só o mestre, dentro da sessão, cria NPCs e monstros.' unless criador_na_sessao?
+
+      pedido = entrada['pedido'].to_s.strip.first(PERGUNTA_MAXIMA)
+      raise DadosDoUsuario::NaoEncontrado, 'Escreva o pedido da criação.' if pedido.empty?
+
+      tipo = %w[aliado monstro].include?(entrada['tipo']) ? entrada['tipo'] : nil
+      rotulo = { 'aliado' => 'um NPC aliado', 'monstro' => 'um monstro' }.fetch(tipo, 'a criação')
+      { tipo: 'criacao', resumo: "Abrir o criador da sessão para #{rotulo}: #{pedido.first(160)}",
+        proposta: { schedule_id: @sessao_id, tipo: tipo, pedido: pedido }.compact }
     end
 
     # A resposta do Claude de volta na conversa (texto e chamadas), como hashes simples.

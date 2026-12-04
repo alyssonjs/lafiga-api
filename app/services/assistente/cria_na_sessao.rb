@@ -210,9 +210,19 @@ module Assistente
       :medium
     end
 
+    # Com a sessão (04/12/2026): o grupo da mesa vai junto, para o ND e o nível saírem na medida dos personagens.
     def prompt_do_sistema
-      [{ type: 'text', text: "#{persona}\n#{REGRAS_DA_CRIACAO}", cache_control: { type: 'ephemeral' } }]
+      blocos = [{ type: 'text', text: "#{persona}\n#{REGRAS_DA_CRIACAO}", cache_control: { type: 'ephemeral' } }]
+      return blocos if contexto_da_sessao.blank?
+
+      blocos + [{ type: 'text', text: "#{contexto_da_sessao}\n#{REGRA_DO_GRUPO}", cache_control: { type: 'ephemeral' } }]
     end
+
+    REGRA_DO_GRUPO = <<~TEXTO
+      ### A criação nesta sessão
+      Meça pelo grupo acima: o monstro com ND que desafie esses personagens (o nível, as classes, os PV); o aliado no
+      nível do grupo ou abaixo, sem roubar a cena. Use o lugar e o tom da sessão quando o pedido não disser.
+    TEXTO
 
     def pergunta_ao_claude_com(conversa)
       client.messages.create(
