@@ -116,7 +116,8 @@ module Assistente
       }
     ].freeze
 
-    TODAS_AS_FERRAMENTAS = (FERRAMENTAS + FERRAMENTAS_DO_DIARIO).freeze
+    TODAS_AS_FERRAMENTAS = (FERRAMENTAS + FERRAMENTAS_DO_DIARIO + AgendaDoUsuario::FERRAMENTAS +
+                            WikiDoMestre::FERRAMENTAS).freeze
 
     class NaoEncontrado < StandardError; end
 
@@ -132,6 +133,8 @@ module Assistente
       when 'notas_da_campanha' then notas_da_campanha(entrada)
       when 'anota_na_campanha' then anota(entrada)
       when 'atualiza_nota' then atualiza_nota(entrada)
+      when *AgendaDoUsuario::NOMES then AgendaDoUsuario.new(@user).executa(nome.to_s, entrada)
+      when *WikiDoMestre::NOMES then WikiDoMestre.new(@user).executa(nome.to_s, entrada)
       else raise NaoEncontrado, "Ferramenta desconhecida: #{nome}"
       end
     end

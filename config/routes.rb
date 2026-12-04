@@ -22,6 +22,7 @@ Rails.application.routes.draw do
       # de confiar em localStorage. Ver `Api::V1::MeController`.
       get 'me', to: 'me#show'
       post 'assistente', to: 'assistente#create'
+      post 'assistente/confirmar', to: 'assistente#confirmar'
       # Preferências de UI da própria conta (hoje só `combat_hotbar`). Ativação,
       # por DM, do novo hotbar de combate — persistida na conta (segue o DM).
       patch 'me/ui_preferences', to: 'me#update_ui_preferences'

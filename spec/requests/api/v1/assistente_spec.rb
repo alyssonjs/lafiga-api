@@ -60,12 +60,14 @@ RSpec.describe 'Api::V1::AssistenteController', type: :request do
       pagina: '/home',
       mensagens: [
         { role: 'user', content: 'Oi, Zaragod' },
-        { role: 'assistant', content: 'Fala, aprendiz.' },
+        { role: 'assistant', content: 'Fala, aprendiz.',
+          assinatura: Assistente::Responde.assina(user, 'Fala, aprendiz.') },
         { role: 'user', content: 'Onde mora o dragão?' }
       ]
     }, as: :json, headers: bearer_headers_for(user)
 
     expect(response).to have_http_status(:created)
+    expect(response.parsed_body.dig('resposta', 'assinatura')).to be_present
     expect(client.messages).to have_received(:create) do |args|
       expect(args[:messages].map { |m| m[:role] }).to eq(%w[user assistant user])
       expect(args[:messages].last[:content]).to include('/home').and(include('Onde mora o dragão?'))
@@ -117,5 +119,18 @@ RSpec.describe 'Api::V1::AssistenteController', type: :request do
     ENV.delete('ANTHROPIC_API_KEY')
     post '/api/v1/assistente', params: { pergunta: 'O que é concentração?' }, headers: bearer_headers_for(user)
     expect(response).to have_http_status(:service_unavailable)
+  end
+
+  it 'confirmar a página da Wiki: o editor grava (com lista nos dados); o jogador recebe 422' do
+    WikiSection.create!(slug: 'gods', label: 'Os Deuses', icon_name: 'Crown', built_in: true)
+    editor = create(:user, role: Role.find_by(name: 'Editor') || create(:role, name: 'Editor'))
+    proposta = { acao: 'cria_pagina', secao: 'gods', dados: { name: 'Solarius', domains: %w[Luz Vida] } }
+
+    post '/api/v1/assistente/confirmar', params: { proposta: proposta }, as: :json, headers: bearer_headers_for(user)
+    expect(response).to have_http_status(:unprocessable_entity)
+
+    post '/api/v1/assistente/confirmar', params: { proposta: proposta }, as: :json, headers: bearer_headers_for(editor)
+    expect(response).to have_http_status(:ok)
+    expect(WikiArticle.find_by!(slug: 'solarius').data['domains']).to eq(%w[Luz Vida])
   end
 end

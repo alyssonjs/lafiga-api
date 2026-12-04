@@ -5,8 +5,13 @@ module Api
     # O ZARAGOD, o assistente do site: POST /api/v1/assistente
     #   { mensagens: [{ role: 'user'|'assistant', content: '...' }, ...], pagina: '/home' }  (o histórico, a A1)
     #   { pergunta: '...' }                                                                 (uma pergunta, a A0)
-    # → 201 { resposta: { texto, modelo, uso, restantes_hoje } }. Qualquer usuário logado. A lógica está em
-    # `Assistente::Responde`.
+    # → 201 { resposta: { texto, assinatura, acoes, modelo, uso, restantes_hoje } }. Qualquer usuário logado. A lógica
+    # está em `Assistente::Responde`. Cada fala do ZaraGod volta com a `assinatura` dela; sem ela, o servidor a descarta.
+    #
+    # POST /api/v1/assistente/confirmar { proposta: { acao: 'marca'|'remarca'|'cancela'|'cria_secao'|'edita_secao'|
+    #   'cria_pagina'|'edita_pagina', ... } }
+    # → 200 { resultado: { marcada:, cancelada: } }: o clique no "Confirmar" de uma ação proposta no chat. Tudo é
+    # revalidado com as permissões de quem clica (`Assistente::AgendaDoUsuario#confirma`).
     class AssistenteController < ApplicationController
       before_action :authorize_request
 
@@ -28,10 +33,29 @@ module Api
         json_response({ errors: e.message }, :service_unavailable)
       end
 
+      def confirmar
+        resultado =
+          if Assistente::WikiDoMestre::ACOES.include?(params.dig(:proposta, :acao).to_s)
+            # Os `dados` da página são formato aberto (como no `WikiArticlesController#data_param`): o serviço
+            # recorta os campos de topo e só aceita texto ou lista de textos dentro de `dados`.
+            Assistente::WikiDoMestre.new(@current_user).confirma(params.require(:proposta).to_unsafe_h)
+          else
+            Assistente::AgendaDoUsuario.new(@current_user).confirma(proposta_params)
+          end
+        json_response({ resultado: resultado })
+      rescue Assistente::DadosDoUsuario::NaoEncontrado => e
+        json_response({ errors: e.message }, :unprocessable_entity)
+      end
+
       private
 
       def assistente_params
-        params.permit(:pergunta, :pagina, mensagens: %i[role content])
+        params.permit(:pergunta, :pagina, mensagens: %i[role content assinatura])
+      end
+
+      def proposta_params
+        params.require(:proposta).permit(:acao, :personagem_id, :grupo_id, :sessao_id, :data, :horario, :titulo,
+                                         :descricao, :motivo)
       end
     end
   end

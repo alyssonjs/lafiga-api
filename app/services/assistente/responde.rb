@@ -16,7 +16,13 @@ module Assistente
   #   Assistente::Responde.call(user:, mensagens: [{ role: 'user', content: '...' }, ...], pagina: '/home')
   #   Assistente::Responde.call(user:, pergunta: '...') # uma pergunta solta (o contrato da A0)
   #   # => { texto:, modelo:, uso: { input_tokens:, output_tokens:, cache_read_tokens:, cache_creation_tokens: },
-  #   #      restantes_hoje: }
+  #   #      restantes_hoje:, assinatura:, acoes: [{ tipo: 'agenda', resumo:, proposta: }] }
+  #
+  # CONTRA PROMPT INJECTION (03/12/2026): o histórico vem do front, então
+  # - cada fala do ZaraGod sai ASSINADA (HMAC do usuário + texto, `assinatura`); na volta, fala sem assinatura válida
+  #   é descartada: ninguém põe palavras na boca dele pela API;
+  # - toda mensagem tem teto (`PERGUNTA_MAXIMA` / `RESPOSTA_MAXIMA`) e o histórico inteiro também (`HISTORICO_MAXIMO`);
+  # - o que muda a agenda só PROPÕE (`acoes`): grava o clique no "Confirmar" (`AgendaDoUsuario#confirma`).
   #
   # Erros (o controller traduz): `Indisponivel` (sem chave ou a API falhou), `LimiteAtingido`, `PerguntaInvalida`,
   # `Recusada` (o modelo recusou responder).
@@ -27,6 +33,7 @@ module Assistente
     PERGUNTA_MAXIMA = 2_000
     RESPOSTA_MAXIMA = 8_000
     HISTORICO = 12
+    HISTORICO_MAXIMO = 30_000
     RODADAS_DE_LEITURA = 4
     SECAO_DAS_REGRAS = 'regras-da-casa'
 
@@ -62,12 +69,27 @@ module Assistente
         raise Recusada, 'O ZaraGod não pode responder isso. Tente reformular.'
       end
 
+      texto = textos.map(&:strip).reject(&:empty?).last.to_s
       {
-        texto: textos.map(&:strip).reject(&:empty?).last.to_s,
+        texto: texto,
+        assinatura: self.class.assina(@user, texto),
+        acoes: @acoes || [],
         modelo: uso.modelo,
         uso: uso.slice(:input_tokens, :output_tokens, :cache_read_tokens, :cache_creation_tokens).symbolize_keys,
         restantes_hoje: [limite - usadas - 1, 0].max
       }
+    end
+
+    # A assinatura de uma fala do ZaraGod para este usuário (a chave sai do `secret_key_base`; nunca vai ao front).
+    def self.assina(user, texto)
+      chave = Rails.application.key_generator.generate_key('zaragod-falas', 32)
+      OpenSSL::HMAC.hexdigest('SHA256', chave, "#{user.id}:#{texto.to_s.strip}")
+    end
+
+    def self.assinatura_valida?(user, texto, assinatura)
+      return false if assinatura.blank?
+
+      ActiveSupport::SecurityUtils.secure_compare(assina(user, texto), assinatura.to_s)
     end
 
     def self.regras_da_casa
@@ -95,6 +117,11 @@ module Assistente
 
     def esforco
       :low
+    end
+
+    # O chat recebe o histórico do front: só aceita as falas do ZaraGod assinadas. A wiki e a sessão montam o seu.
+    def exige_assinatura?
+      self.class == Responde
     end
 
     # As LEITURAS que o Claude pode chamar (`DadosDoUsuario`, pelas permissões do usuário); vazio = uma chamada só.
@@ -171,7 +198,9 @@ module Assistente
     end
 
     # O histórico que o front manda: só `user`/`assistant`, texto, as últimas `HISTORICO`, começando por `user` e
-    # terminando no `user` (a pergunta nova). Mensagens seguidas do mesmo papel viram uma.
+    # terminando no `user` (a pergunta nova). Mensagens seguidas do mesmo papel viram uma. No chat, a fala do
+    # assistente sem assinatura válida cai (conferida antes de cortar); as antigas do usuário são cortadas no teto e o
+    # histórico inteiro cabe em `HISTORICO_MAXIMO` (a pergunta nova, inteira, para o `call` recusar se passar).
     def normaliza(mensagens)
       lista = Array(mensagens).filter_map do |m|
         m = m.to_unsafe_h if m.respond_to?(:to_unsafe_h)
@@ -179,14 +208,23 @@ module Assistente
         papel = m[:role].to_s
         texto = m[:content].to_s.strip
         next if texto.empty? || !%w[user assistant].include?(papel)
+        next if papel == 'assistant' && exige_assinatura? &&
+                !self.class.assinatura_valida?(@user, texto, m[:assinatura])
 
-        { role: papel, content: papel == 'assistant' ? texto.first(RESPOSTA_MAXIMA) : texto }
+        { role: papel, content: texto }
+      end
+      ultima = lista.rindex { |m| m[:role] == 'user' }
+      lista = lista.each_with_index.map do |m, i|
+        teto = m[:role] == 'assistant' ? RESPOSTA_MAXIMA : PERGUNTA_MAXIMA
+        i == ultima ? m : m.merge(content: m[:content].first(teto))
       end
       lista = lista.chunk_while { |a, b| a[:role] == b[:role] }
                    .map { |grupo| { role: grupo.first[:role], content: grupo.map { |m| m[:content] }.join("\n\n") } }
       lista = lista.last(HISTORICO)
       lista.shift while lista.first && lista.first[:role] != 'user'
       lista.pop while lista.last && lista.last[:role] != 'user'
+      lista.shift(2) while lista.size > 1 && lista.sum { |m| m[:content].length } > HISTORICO_MAXIMO
+      lista.shift while lista.first && lista.first[:role] != 'user'
       lista
     end
 
@@ -201,6 +239,9 @@ module Assistente
     def executa_leitura(chamada)
       entrada = (chamada.input || {}).to_h.deep_stringify_keys
       dado = DadosDoUsuario.new(@user).executa(chamada.name, entrada)
+      if dado.is_a?(Hash) && dado[:proposta]
+        (@acoes ||= []) << { tipo: dado[:tipo] || 'agenda', resumo: dado[:resumo], proposta: dado[:proposta] }
+      end
       { type: 'tool_result', tool_use_id: chamada.id, content: dado.to_json }
     rescue DadosDoUsuario::NaoEncontrado => e
       { type: 'tool_result', tool_use_id: chamada.id, is_error: true, content: e.message }
