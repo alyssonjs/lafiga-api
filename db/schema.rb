@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_12_05_100000) do
+ActiveRecord::Schema.define(version: 2026_12_06_100000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -646,6 +646,19 @@ ActiveRecord::Schema.define(version: 2026_12_05_100000) do
     t.index ["token_map_asset_id"], name: "index_monsters_on_token_map_asset_id"
   end
 
+  create_table "parametros_de_item", force: :cascade do |t|
+    t.string "chave", null: false
+    t.string "nome", null: false
+    t.text "descricao", null: false
+    t.jsonb "campos", default: [], null: false
+    t.jsonb "exemplo", default: {}, null: false
+    t.string "origem", default: "zaragod", null: false
+    t.bigint "user_id"
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["chave"], name: "index_parametros_de_item_on_chave", unique: true
+  end
+
   create_table "proficiencies", force: :cascade do |t|
     t.string "api_index", null: false
     t.string "name", null: false
@@ -1206,6 +1219,7 @@ ActiveRecord::Schema.define(version: 2026_12_05_100000) do
   add_foreign_key "map_assets", "users"
   add_foreign_key "messages", "channels"
   add_foreign_key "messages", "users"
+  add_foreign_key "parametros_de_item", "users"
   add_foreign_key "proficiency_aliases", "proficiencies"
   add_foreign_key "proficiency_sources", "proficiencies"
   add_foreign_key "push_subscriptions", "users"

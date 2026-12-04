@@ -61,6 +61,9 @@ Rails.application.routes.draw do
         # O ZaraGod criador na sessão (DM/Admin): propõe o aliado ou o monstro; o confirmar grava.
         post 'assistente/criacao', to: 'assistente_criacao#create'
         post 'assistente/criacao/confirmar', to: 'assistente_criacao#confirmar'
+        post 'assistente/item', to: 'assistente_item#create'
+        post 'assistente/item/confirmar', to: 'assistente_item#confirmar'
+        get 'parametros_de_item', to: 'assistente_item#parametros'
         resources :characters, only: [:index, :show, :create, :update, :destroy] do
           collection do
             post :provision

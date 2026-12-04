@@ -7,6 +7,9 @@ module Assistente
   # `tool_result`).
   module CatalogoDaCriacao
     TIPOS = %w[raca classe subclasse talento magia item_magico monstro antecedente].freeze
+    # A forja de itens (06/12/2026) também lê o catálogo de itens COMUNS (armas, armaduras, ferramentas…).
+    TIPOS_DA_FORJA = %w[item item_magico magia].freeze
+    TODOS_OS_TIPOS = (TIPOS + TIPOS_DA_FORJA).uniq.freeze
     LIMITE_DA_BUSCA = 20
     CONJURADOR_INTEGRAL = %w[bard cleric druid sorcerer wizard].freeze
     MEIO_CONJURADOR = %w[paladin ranger].freeze
@@ -16,7 +19,7 @@ module Assistente
 
     def busca(tipo, termo)
       tipo = tipo.to_s
-      raise ArgumentError, "tipo inválido: #{tipo} (use #{TIPOS.join(', ')})" unless TIPOS.include?(tipo)
+      raise ArgumentError, "tipo inválido: #{tipo} (use #{TIPOS.join(', ')})" unless TODOS_OS_TIPOS.include?(tipo)
 
       escopo = escopo_de(tipo)
       t = termo.to_s.strip
@@ -31,7 +34,7 @@ module Assistente
 
     def detalhe(tipo, id)
       tipo = tipo.to_s
-      raise ArgumentError, "tipo inválido: #{tipo}" unless TIPOS.include?(tipo)
+      raise ArgumentError, "tipo inválido: #{tipo}" unless TODOS_OS_TIPOS.include?(tipo)
 
       registro = acha(tipo, id)
       return { erro: "#{tipo} '#{id}' não existe no catálogo. Use busca_no_catalogo." } unless registro
@@ -50,7 +53,16 @@ module Assistente
           descricao: [registro.try(:desc), registro.try(:description)].compact.join("\n").first(800)
         )
       when 'item_magico'
-        resumo(tipo, registro).merge(efeitos: registro.effects, descricao: registro.description.to_s.first(600))
+        resumo(tipo, registro).merge(
+          efeitos: registro.effects, sintonizacao: registro.requires_attunement, valor_po: registro.value_gp&.to_f,
+          peso_kg: registro.weight_kg&.to_f, cargas: registro.charges, recarga: registro.recharge,
+          descricao: registro.description.to_s.first(600)
+        )
+      when 'item'
+        resumo(tipo, registro).merge(
+          valor_po: registro.value_gp&.to_f, peso_kg: registro.weight_kg&.to_f, props: registro.props,
+          descricao: registro.description.to_s.first(400)
+        )
       when 'monstro' then resumo(tipo, registro).merge(payload: registro.payload)
       else resumo(tipo, registro)
       end
@@ -75,6 +87,7 @@ module Assistente
       when 'talento' then Feat.all
       when 'magia' then Spell.all
       when 'item_magico' then MagicItem.all
+      when 'item' then Item.where.not(kind: 'magic_item')
       when 'monstro' then Monster.all
       when 'antecedente' then Background.all
       end
@@ -86,6 +99,7 @@ module Assistente
       when 'magia' then { id: r.api_index, nome: r.name, nivel: r.level.to_i, escola: r.try(:school) }
       when 'item_magico'
         { id: r.slug, nome: r.name, raridade: r.rarity, categoria: r.category, sub_categoria: r.sub_category }
+      when 'item' then { id: r.api_index, nome: r.name, kind: r.kind, categoria: r.category }
       when 'monstro' then { id: r.slug, nome: r.name, nd: r.try(:cr), tipo: r.try(:monster_type) || r.payload&.dig('type') }
       else { id: r.api_index, nome: r.name }
       end

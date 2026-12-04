@@ -3,7 +3,7 @@
 # Uma resposta do ZaraGod (ver `Assistente::Responde`): o `tipo` é 'chat' (o assistente do site) ou 'wiki' (a ajuda
 # na escrita dos artigos, `Assistente::RedigeWiki`); cada tipo tem o seu limite diário.
 class AssistenteUso < ApplicationRecord
-  TIPOS = %w[chat wiki criacao].freeze
+  TIPOS = %w[chat wiki criacao item].freeze # `item`: a forja de itens (06/12/2026, `Assistente::CriaItem`)
 
   belongs_to :user
 

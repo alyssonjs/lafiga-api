@@ -65,10 +65,10 @@ module Assistente
         end
         efeitos = Array(it['efeitos']).map { |e| e.to_h.stringify_keys }
         efeitos.each do |e|
-          next if EFEITOS.include?(e['kind'].to_s)
+          next if ParametroDeItem.efeito_conhecido?(e['kind']) # os do motor e os parâmetros canônicos (06/12/2026)
 
-          @erros << "#{rotulo}: efeito '#{e['kind']}' não existe no motor. Use um destes: #{EFEITOS.join(', ')}; " \
-                    "o que não couber vai como passive_feature (name, desc)."
+          @erros << "#{rotulo}: efeito '#{e['kind']}' não existe. Use um destes: " \
+                    "#{ParametroDeItem.kinds_conhecidos.join(', ')}; o que não couber vai como passive_feature (name, desc)."
         end
         if efeitos.any? { |e| e['kind'] == 'passive_feature' }
           @avisos << "#{nome}: a parte em passive_feature é descrita, não roda sozinha no combate."
