@@ -30,6 +30,8 @@ module Assistente
     MODELO_PADRAO = 'claude-sonnet-5-5'
     LIMITE_PADRAO = 30
     MAX_TOKENS = 4_000
+    # Se mesmo a rodada extra vier sem texto: a fala que vai à conversa (a resposta nunca grava vazia).
+    RESPOSTA_VAZIA = 'Os ventos do éter engoliram minha resposta, aventureiro. Pergunte de novo.'
     # Com anexo (um PDF para virar páginas da wiki, por exemplo) a resposta é longa: as propostas levam o texto todo.
     MAX_TOKENS_COM_ANEXO = 16_000
     PERGUNTA_MAXIMA = 2_000
@@ -100,6 +102,7 @@ module Assistente
       end
 
       texto = textos.map(&:strip).reject(&:empty?).last.to_s
+      texto = RESPOSTA_VAZIA if texto.empty?
       {
         texto: texto,
         assinatura: self.class.assina(@user, texto),
@@ -203,7 +206,19 @@ module Assistente
         conversa << { role: 'assistant', content: blocos_de(mensagem) }
         conversa << { role: 'user', content: chamadas.map { |c| executa_leitura(c) } }
       end
+      textos << pede_o_texto(conversa, mensagem) if textos.all? { |t| t.to_s.strip.empty? } && mensagem.stop_reason != :refusal
       [mensagem, textos]
+    end
+
+    # Todas as rodadas sem texto (só leituras, ou o pensamento comeu os tokens): uma rodada a mais, sem ferramentas,
+    # pedindo a resposta em texto. Os tokens dela somam no mesmo uso.
+    def pede_o_texto(conversa, mensagem)
+      blocos = blocos_de(mensagem)
+      conversa << { role: 'assistant', content: blocos } if blocos.any? && blocos.none? { |b| b[:type] == 'tool_use' }
+      conversa << { role: 'user', content: 'Responda agora, em texto, com o que você já leu.' } unless conversa.last[:role] == 'user'
+      extra = pergunta_ao_claude(conversa, ultima: true)
+      soma_uso!(extra)
+      texto_de(extra)
     end
 
     # Na última rodada as ferramentas continuam declaradas (a conversa já tem chamadas), mas com `tool_choice: none`:

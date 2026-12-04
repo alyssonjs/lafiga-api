@@ -105,6 +105,24 @@ RSpec.describe 'Api::V1::AssistenteController', type: :request do
     ))).at_least(:once) # a mesma lista (a conversa cresce) nas duas chamadas
   end
 
+  it 'resposta sem texto: pede o texto numa rodada a mais e, se vier vazia de novo, grava a fala de reserva (nunca 422)' do
+    uso = double(input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 0, cache_creation_input_tokens: 0)
+    vazia = double(stop_reason: :end_turn, model: :'claude-sonnet-5-5', content: [], usage: uso)
+    messages = double
+    allow(messages).to receive(:create).and_return(vazia,
+      double(stop_reason: :end_turn, model: :'claude-sonnet-5-5', content: [double(type: :text, text: 'Os deuses!')], usage: uso))
+    allow(Anthropic::Client).to receive(:new).and_return(double(messages: messages))
+
+    post '/api/v1/assistente', params: { pergunta: 'Fale dos deuses' }, headers: bearer_headers_for(user)
+    expect(response).to have_http_status(:created)
+    expect(response.parsed_body['resposta']['texto']).to eq('Os deuses!')
+
+    allow(messages).to receive(:create).and_return(vazia)
+    post '/api/v1/assistente', params: { pergunta: 'De novo' }, headers: bearer_headers_for(user)
+    expect(response).to have_http_status(:created)
+    expect(AssistenteMensagem.last.content).to eq(Assistente::Responde::RESPOSTA_VAZIA)
+  end
+
   it 'no limite do dia: 429 sem chamar a API' do
     2.times { AssistenteUso.create!(user: user, modelo: 'claude-sonnet-5-5') }
 
