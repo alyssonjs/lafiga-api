@@ -301,7 +301,7 @@ module Assistente
         grupo.schedules.joins(:date_dimension).where("schedules.highlights <> '[]'::jsonb")
       ).order('date_dimensions.date DESC').limit(10)
       {
-        grupo: { id: grupo.id, nome: grupo.name },
+        grupo: { id: grupo.id, nome: grupo.name, diario: caminho_do_diario(grupo) },
         notas: notas.pinned_first.limit(60).map { |n| nota_em_json(n) },
         sessoes: sessoes.map do |s|
           { id: s.id, titulo: s.title, data: s.date_dimension&.date&.iso8601, resumo: corta(s.summary).presence,
@@ -339,7 +339,15 @@ module Assistente
       return "Anotar \"#{nota.title.presence || 'sem título'}\" no diário de #{grupo.name}." unless grava
 
       nota.save!
-      { gravada: nota_em_json(nota), grupo: grupo.name, caminho: "/groups/#{grupo.id}" }
+      { gravada: nota_em_json(nota), grupo: grupo.name, caminho: caminho_do_diario(grupo, nota.schedule) }
+    end
+
+    # O Diário da Campanha mora na página da SESSÃO (/sessions/:id), não na do grupo (03/12/2026): a da nota, senão a
+    # em andamento, senão a última do grupo; sem sessão nenhuma, o grupo.
+    def caminho_do_diario(grupo, sessao = nil)
+      sessao ||= grupo.schedules.non_sandbox.where(status: 'in_progress').order(updated_at: :desc).first ||
+                 grupo.schedules.non_sandbox.active.reverse_chronological.first
+      sessao ? "/sessions/#{sessao.id}#diario" : "/groups/#{grupo.id}"
     end
 
     # A sessão tem que ser DESTE grupo; sem id, a em andamento dele (se houver).
@@ -367,7 +375,7 @@ module Assistente
       end
 
       nota.save!
-      { atualizada: nota_em_json(nota), grupo: nota.group.name, caminho: "/groups/#{nota.group_id}" }
+      { atualizada: nota_em_json(nota), grupo: nota.group.name, caminho: caminho_do_diario(nota.group, nota.schedule) }
     end
 
     def corta(texto)

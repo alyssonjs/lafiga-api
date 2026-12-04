@@ -133,7 +133,8 @@ module Assistente
       Mesa e sessões
       - /sessions: as sessões agendadas e passadas; /sessions/:id: a sessão (resumo, quem vai, anotações);
         /sessions/:id/play: a sessão ao vivo (mapa, chat, dados, combate).
-      - /groups: os grupos (campanhas); /groups/:id: o grupo, com o diário da campanha (as anotações).
+      - /groups: os grupos (campanhas); /groups/:id: o grupo (calendário e jogadores). O DIÁRIO DA CAMPANHA (as
+        anotações) fica na página da sessão: use o caminho `diario` que a ferramenta das notas devolve.
       - /maps: os mapas de sessão; /maps/:id: o editor de um mapa. /encounter-builder: montar encontros.
       - /mundo: o mapa do mundo.
 

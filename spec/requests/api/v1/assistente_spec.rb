@@ -134,9 +134,10 @@ RSpec.describe 'Api::V1::AssistenteController', type: :request do
     expect(WikiArticle.find_by!(slug: 'solarius').data['domains']).to eq(%w[Luz Vida])
   end
 
-  it 'confirmar a anotação do diário: grava só onde quem clica tem personagem' do
+  it 'confirmar a anotação do diário: grava só onde quem clica tem personagem e manda ao diário da sessão' do
     grupo = create(:group, name: 'Os Perdidos')
     create(:character, user: user, group: grupo, name: 'Stivi')
+    sessao = create(:schedule, group: grupo, title: 'A Torre')
     proposta = { acao: 'anota', grupo_id: grupo.id, titulo: 'O dragão', texto: 'Mora na torre.' }
 
     post '/api/v1/assistente/confirmar', params: { proposta: proposta }, as: :json, headers: bearer_headers_for(create(:user))
@@ -144,7 +145,7 @@ RSpec.describe 'Api::V1::AssistenteController', type: :request do
 
     post '/api/v1/assistente/confirmar', params: { proposta: proposta }, as: :json, headers: bearer_headers_for(user)
     expect(response).to have_http_status(:ok)
-    expect(response.parsed_body.dig('resultado', 'caminho')).to eq("/groups/#{grupo.id}")
+    expect(response.parsed_body.dig('resultado', 'caminho')).to eq("/sessions/#{sessao.id}#diario")
     expect(grupo.campaign_notes.pluck(:title)).to eq(['O dragão'])
   end
 end
