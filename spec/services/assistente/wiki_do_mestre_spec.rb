@@ -20,7 +20,7 @@ RSpec.describe Assistente::WikiDoMestre do
     expect(proposta[:resumo]).to include('Solarius')
 
     gravada = wiki.confirma(proposta[:proposta])
-    expect(gravada[:caminho]).to eq('/wiki/deuses')
+    expect(gravada[:caminho]).to eq('/wiki/deuses/ver/solarius')
     artigo = WikiArticle.find_by!(section: 'gods', slug: 'solarius')
     expect(artigo.data['domains']).to eq(%w[Luz Vida])
 
@@ -45,6 +45,19 @@ RSpec.describe Assistente::WikiDoMestre do
     expect { described_class.new(mestre).confirma({ 'acao' => 'apaga_pagina' }) }
       .to raise_error(Assistente::DadosDoUsuario::NaoEncontrado)
     expect(WikiArticle.count).to eq(0)
+  end
+
+  it 'na seção criada pelo mestre a página precisa de título e texto' do
+    WikiSection.create!(slug: 'cronicas', label: 'Crônicas', icon_name: 'Skull', built_in: false)
+    wiki = described_class.new(editor)
+    expect { wiki.executa('propoe_pagina', { 'secao' => 'cronicas', 'dados' => { 'summary' => '', 'tags' => ['x'] } }) }
+      .to raise_error(Assistente::DadosDoUsuario::NaoEncontrado, /title/)
+    expect { wiki.executa('propoe_pagina', { 'secao' => 'cronicas', 'dados' => { 'title' => 'A Queda' } }) }
+      .to raise_error(Assistente::DadosDoUsuario::NaoEncontrado, /content/)
+
+    proposta = wiki.executa('propoe_pagina', { 'secao' => 'cronicas',
+                                               'dados' => { 'title' => 'A Queda', 'content' => '## O início' } })
+    expect(wiki.confirma(proposta[:proposta])[:caminho]).to eq('/wiki/c/cronicas/ver/a-queda')
   end
 
   it 'qualquer um lê a página; os dados só aceitam texto ou lista de textos' do

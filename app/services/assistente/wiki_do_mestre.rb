@@ -121,7 +121,8 @@ module Assistente
       'asthrsherans' => 'name*, title*, aspect, status (Activo|Adormecido|Ferido|Desconhecido), accentColor, ' \
                         'description*, lore*, abilities[], weakness'
     }.freeze
-    CAMPOS_LIVRES = 'title*, summary, description (as seções criadas pelo mestre)'
+    CAMPOS_LIVRES = 'title*, summary, content* (o texto da página em markdown: ## subtítulos, parágrafos, listas; ' \
+                    'as seções criadas pelo mestre)'
 
     def initialize(user)
       @user = user
@@ -240,6 +241,7 @@ module Assistente
       redator!
       secao = secao!(e['secao'])
       dados = dados!(e['dados'])
+      exige_titulo_e_texto!(secao, dados)
       pagina = WikiArticle.new(section: secao.slug, data: dados,
                                slug: e['slug'].presence || slug_de(nome_de(dados)),
                                position: (WikiArticle.in_section(secao.slug).maximum(:position) || -1) + 1)
@@ -250,7 +252,7 @@ module Assistente
       end
 
       salva!(pagina)
-      { pagina: pagina.as_payload, caminho: secao.path }
+      { pagina: pagina.as_payload, caminho: "#{secao.path}/ver/#{pagina.slug}" }
     end
 
     def edita_pagina(e, grava:)
@@ -263,6 +265,7 @@ module Assistente
       depois = depois.reject { |_, v| v.nil? }
       mudou = (depois.keys | antes.keys).reject { |k| depois[k] == antes[k] }
       erro!('Nada a mudar na página.') if mudou.empty?
+      exige_titulo_e_texto!(secao, depois)
       pagina.data = depois
       valida!(pagina)
       unless grava
@@ -271,7 +274,17 @@ module Assistente
       end
 
       salva!(pagina)
-      { pagina: pagina.as_payload, caminho: secao.path }
+      { pagina: pagina.as_payload, caminho: "#{secao.path}/ver/#{pagina.slug}" }
+    end
+
+    # A página de uma seção criada pelo mestre precisa de título e de texto: sem isso a tela mostra um cartão vazio.
+    def exige_titulo_e_texto!(secao, dados)
+      return if CAMPOS_DAS_SECOES.key?(secao.slug)
+
+      erro!('A página precisa de `title`.') if nome_de(dados).blank?
+      return if %w[content description summary].any? { |c| dados[c].is_a?(String) && dados[c].present? }
+
+      erro!('A página precisa de texto: o campo `content` (markdown) com o conteúdo.')
     end
 
     # Só texto, número, sim/não ou lista disso: o formato que o editor de cada seção sabe mostrar.

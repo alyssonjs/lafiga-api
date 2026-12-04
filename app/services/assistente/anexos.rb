@@ -53,8 +53,11 @@ module Assistente
     end
 
     # Os nomes, para a conversa guardada mostrar o que foi anexado.
+    # Os que voltam de uma pergunta anterior (`ja_enviado`, para o Claude reler) não se repetem na conversa.
     def self.nomes(anexos)
-      Array(anexos).map { |a| File.basename((a.respond_to?(:to_unsafe_h) ? a.to_unsafe_h : a.to_h).with_indifferent_access[:nome].to_s) }
+      Array(anexos).map { |a| (a.respond_to?(:to_unsafe_h) ? a.to_unsafe_h : a.to_h).with_indifferent_access }
+                   .reject { |a| ActiveModel::Type::Boolean.new.cast(a[:ja_enviado]) }
+                   .map { |a| File.basename(a[:nome].to_s) }
                    .reject(&:empty?)
     end
 

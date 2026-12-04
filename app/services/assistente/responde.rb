@@ -30,6 +30,8 @@ module Assistente
     MODELO_PADRAO = 'claude-sonnet-5-5'
     LIMITE_PADRAO = 30
     MAX_TOKENS = 4_000
+    # Com anexo (um PDF para virar páginas da wiki, por exemplo) a resposta é longa: as propostas levam o texto todo.
+    MAX_TOKENS_COM_ANEXO = 16_000
     PERGUNTA_MAXIMA = 2_000
     RESPOSTA_MAXIMA = 8_000
     HISTORICO = 12
@@ -140,11 +142,12 @@ module Assistente
     end
 
     def max_tokens
-      MAX_TOKENS
+      @blocos_dos_anexos.present? ? MAX_TOKENS_COM_ANEXO : MAX_TOKENS
     end
 
+    # Com anexo, ler o arquivo inteiro pede mais que o esforço baixo.
     def esforco
-      :low
+      @blocos_dos_anexos.present? ? :medium : :low
     end
 
     # O chat recebe o histórico do front: só aceita as falas do ZaraGod assinadas. A wiki e a sessão montam o seu.

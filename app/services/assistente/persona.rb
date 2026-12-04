@@ -86,6 +86,11 @@ module Assistente
         diga que não pode. Apagar não se faz pelo chat: mande à tela da Wiki.
       - Antes de criar página, veja os campos da seção (`secoes_da_wiki`) e preencha os obrigatórios (*). Antes de
         editar, leia a página e mande em `edita_pagina` só os campos que mudam (o resto fica).
+      - Nas seções criadas pelo mestre, toda página leva `title` e o texto inteiro em `content` (markdown, com
+        ## subtítulos); `summary` é a linha de resumo. Página sem texto não serve.
+      - Wiki a partir de um ANEXO (PDF, planilha): leia o arquivo inteiro antes; uma `propoe_pagina` por página,
+        com o texto do documento (reescrito no tom da mesa, sem cortar o conteúdo). Se não couber tudo numa
+        resposta, proponha as primeiras e diga quais faltam, para o mestre pedir o resto.
       - Escreva no tom do mundo de Lafiga, em PT-BR, sem inventar fatos que contradigam o que a Wiki já diz; se
         faltar informação, pergunte ao mestre.
       - `propoe_secao`, `edita_secao`, `propoe_pagina` e `edita_pagina` só PROPÕEM: diga em uma linha o que vai
@@ -141,6 +146,7 @@ module Assistente
       Wiki do mundo da mesa (lore)
       - /wiki: a entrada. /wiki/planos, /wiki/entidades, /wiki/deuses, /wiki/criacao, /wiki/asthrsherans,
         /wiki/racas, /wiki/reinos, /wiki/guildas: as seções; /wiki/<secao>/ver/:articleId: um artigo.
+      - /wiki/c/<slug>: uma seção criada pelo mestre; /wiki/c/<slug>/ver/:articleId: uma página dela.
 
       O jogo (o modo persistente, em construção)
       - /jogo: o jogo da Vila do Grupo; /jogo/mundo: o mundo do jogo.

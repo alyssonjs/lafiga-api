@@ -70,7 +70,7 @@ module Api
       end
 
       def assistente_params
-        params.permit(:pergunta, :pagina, mensagens: %i[role content assinatura], anexos: %i[nome tipo dados])
+        params.permit(:pergunta, :pagina, mensagens: %i[role content assinatura], anexos: %i[nome tipo dados ja_enviado])
       end
 
       def diario_params

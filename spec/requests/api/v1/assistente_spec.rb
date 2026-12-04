@@ -222,6 +222,15 @@ RSpec.describe 'Api::V1::AssistenteController', type: :request do
       expect(AssistenteMensagem.where(user: user, role: 'user').last.content).to eq("📎 mapa.png, ficha.pdf\n\nLeia o anexo.")
     end
 
+    it 'o anexo que volta de outra pergunta vai ao Claude, com mais tokens, mas não se repete na conversa' do
+      pergunta_com(anexo('ficha.pdf', '%PDF-1.4 conteudo').merge(ja_enviado: true), anexo('nota.txt', 'oi'))
+
+      expect(response).to have_http_status(:created)
+      expect(pedidos.last[:messages].last[:content].map { |b| b[:type] }).to eq(%w[document document text])
+      expect(pedidos.last[:max_tokens]).to eq(Assistente::Responde::MAX_TOKENS_COM_ANEXO)
+      expect(AssistenteMensagem.where(user: user, role: 'user').last.content).to eq("📎 nota.txt\n\nLeia o anexo.")
+    end
+
     it 'a planilha XLSX vira CSV por aba (strings compartilhadas, células puladas)' do
       ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
       xlsx = zip(
