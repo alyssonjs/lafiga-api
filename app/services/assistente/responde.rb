@@ -90,7 +90,9 @@ module Assistente
       raise PerguntaInvalida, 'Escreva a pergunta.' if @pergunta.empty?
       raise PerguntaInvalida, "A pergunta passa de #{PERGUNTA_MAXIMA} caracteres." if @pergunta.length > PERGUNTA_MAXIMA
 
-      @blocos_dos_anexos = Anexos.blocos(@anexos)
+      lidos = Anexos.new(@anexos)
+      @blocos_dos_anexos = lidos.blocos
+      @imagens_dos_anexos = lidos.imagens
       usadas = AssistenteUso.where(user: @user).do_tipo(tipo).de_hoje.count
       raise LimiteAtingido, "Você já fez os #{limite} pedidos de hoje. Volte amanhã." if usadas >= limite
 
@@ -314,7 +316,7 @@ module Assistente
       dado = if chamada.name.to_s == FERRAMENTA_DO_CRIADOR[:name]
                propoe_o_criador(entrada)
              else
-               DadosDoUsuario.new(@user).executa(chamada.name, entrada)
+               DadosDoUsuario.new(@user, imagens: @imagens_dos_anexos).executa(chamada.name, entrada)
              end
       if dado.is_a?(Hash) && dado[:proposta]
         (@acoes ||= []) << { tipo: dado[:tipo] || 'agenda', resumo: dado[:resumo], proposta: dado[:proposta] }

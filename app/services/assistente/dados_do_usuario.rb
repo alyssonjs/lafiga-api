@@ -126,8 +126,10 @@ module Assistente
     ACOES_DO_DIARIO = %w[anota atualiza_nota].freeze
     CAMPOS_DO_DIARIO = %w[grupo_id titulo texto tipo sessao_id so_do_mestre fixar nota_id modo].freeze
 
-    def initialize(user)
+    # `imagens`: as imagens anexadas nesta pergunta (`Anexos#imagens`), para a wiki trocar `anexo:N` pela URL.
+    def initialize(user, imagens: {})
       @user = user
+      @imagens = imagens || {}
     end
 
     def executa(nome, entrada)
@@ -139,7 +141,7 @@ module Assistente
       when 'anota_na_campanha' then propoe_no_diario('anota', entrada)
       when 'atualiza_nota' then propoe_no_diario('atualiza_nota', entrada)
       when *AgendaDoUsuario::NOMES then AgendaDoUsuario.new(@user).executa(nome.to_s, entrada)
-      when *WikiDoMestre::NOMES then WikiDoMestre.new(@user).executa(nome.to_s, entrada)
+      when *WikiDoMestre::NOMES then WikiDoMestre.new(@user, imagens: @imagens).executa(nome.to_s, entrada)
       else raise NaoEncontrado, "Ferramenta desconhecida: #{nome}"
       end
     end

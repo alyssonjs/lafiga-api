@@ -47,6 +47,24 @@ RSpec.describe Assistente::WikiDoMestre do
     expect(WikiArticle.count).to eq(0)
   end
 
+  it 'a imagem anexada (anexo:N) vira a URL guardada na capa e no texto, sem duplicar o arquivo' do
+    WikiSection.create!(slug: 'cronicas', label: 'Crônicas', icon_name: 'Skull', built_in: false)
+    png = "\x89PNG\r\n\x1A\n".b + ('p' * 64)
+    wiki = described_class.new(editor, imagens: { 1 => { bytes: png, tipo: 'image/png', nome: 'Solarius.png' } })
+    proposta = wiki.executa('propoe_pagina', { 'secao' => 'cronicas',
+                                               'dados' => { 'title' => 'Solarius', 'image' => 'anexo:1',
+                                                            'content' => "> A aurora.\n\n![O sol](anexo:1)" } })
+    dados = proposta[:proposta]['dados']
+    expect(dados['image']).to start_with('/rails/active_storage/blobs/')
+    expect(dados['content']).to include("![O sol](#{dados['image']})")
+    expect(ActiveStorage::Blob.count).to eq(1)
+
+    wiki.confirma(proposta[:proposta])
+    expect(WikiArticle.find_by!(section: 'cronicas', slug: 'solarius').data['image']).to eq(dados['image'])
+    expect { wiki.executa('propoe_pagina', { 'secao' => 'cronicas', 'dados' => { 'title' => 'X', 'content' => 'y', 'image' => 'anexo:2' } }) }
+      .to raise_error(Assistente::DadosDoUsuario::NaoEncontrado, /anexo:2/)
+  end
+
   it 'na seção criada pelo mestre a página precisa de título e texto' do
     WikiSection.create!(slug: 'cronicas', label: 'Crônicas', icon_name: 'Skull', built_in: false)
     wiki = described_class.new(editor)

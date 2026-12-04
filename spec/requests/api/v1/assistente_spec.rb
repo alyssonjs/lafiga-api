@@ -232,11 +232,12 @@ RSpec.describe 'Api::V1::AssistenteController', type: :request do
 
       expect(response).to have_http_status(:created)
       conteudo = pedidos.last[:messages].last[:content]
-      expect(conteudo.map { |b| b[:type] }).to eq(%w[image document text])
-      expect(conteudo[0][:source]).to include(media_type: 'image/png', data: Base64.strict_encode64(png))
-      expect(conteudo[1]).to include(title: 'ficha.pdf')
-      expect(conteudo[1][:source][:media_type]).to eq('application/pdf')
-      expect(conteudo[2][:text]).to eq('Leia o anexo.')
+      expect(conteudo.map { |b| b[:type] }).to eq(%w[text image document text])
+      expect(conteudo[0][:text]).to include('mapa.png', '`anexo:1`')
+      expect(conteudo[1][:source]).to include(media_type: 'image/png', data: Base64.strict_encode64(png))
+      expect(conteudo[2]).to include(title: 'ficha.pdf')
+      expect(conteudo[2][:source][:media_type]).to eq('application/pdf')
+      expect(conteudo[3][:text]).to eq('Leia o anexo.')
       expect(AssistenteMensagem.where(user: user, role: 'user').last.content).to eq("📎 mapa.png, ficha.pdf\n\nLeia o anexo.")
     end
 

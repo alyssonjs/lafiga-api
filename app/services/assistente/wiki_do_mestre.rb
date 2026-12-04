@@ -121,11 +121,15 @@ module Assistente
       'asthrsherans' => 'name*, title*, aspect, status (Activo|Adormecido|Ferido|Desconhecido), accentColor, ' \
                         'description*, lore*, abilities[], weakness'
     }.freeze
-    CAMPOS_LIVRES = 'title*, summary, content* (o texto da página em markdown: ## subtítulos, parágrafos, listas; ' \
-                    'as seções criadas pelo mestre)'
+    CAMPOS_LIVRES = 'title*, summary, image (a capa: URL ou `anexo:N`), content* (o texto da página em markdown: ' \
+                    '## subtítulos, parágrafos, listas, > citação, imagens `![legenda](anexo:N)`; as seções criadas ' \
+                    'pelo mestre)'
+    # `anexo:N` num campo: a imagem N anexada nesta pergunta (`Anexos#imagens`).
+    REFERENCIA_DE_ANEXO = /anexo:(\d+)/.freeze
 
-    def initialize(user)
+    def initialize(user, imagens: {})
       @user = user
+      @imagens = imagens || {}
     end
 
     def executa(nome, entrada)
@@ -162,9 +166,45 @@ module Assistente
 
     def propoe(acao, e)
       limpa = e.slice(*CAMPOS).reject { |_, v| v.nil? || v == '' }
+      limpa['dados'] = com_imagens_guardadas(limpa['dados']) if limpa.key?('dados')
       resumo = send(acao, limpa, grava: false)
       { tipo: 'wiki', proposta: limpa.merge('acao' => acao), resumo: resumo,
         aviso: 'Nada mudou ainda: o usuário confirma no botão do chat.' }
+    end
+
+    # As referências `anexo:N` dos dados viram a URL da imagem guardada (ActiveStorage, a mesma do anexo não se
+    # duplica: o blob é achado pelo checksum). Guarda na PROPOSTA, quando os bytes estão aqui; o "Confirmar" já
+    # recebe as URLs. Uma imagem de proposta não confirmada fica guardada sem página (é o preço; são poucos KB).
+    def com_imagens_guardadas(dados)
+      dados = dados.to_unsafe_h if dados.respond_to?(:to_unsafe_h)
+      return dados unless dados.is_a?(Hash)
+
+      dados.transform_values do |valor|
+        case valor
+        when String then troca_as_referencias(valor)
+        when Array then valor.map { |v| v.is_a?(String) ? troca_as_referencias(v) : v }
+        else valor
+        end
+      end
+    end
+
+    def troca_as_referencias(texto)
+      texto.gsub(REFERENCIA_DE_ANEXO) do
+        n = Regexp.last_match(1).to_i
+        imagem = @imagens[n] || erro!("A imagem anexo:#{n} não veio nesta mensagem: peça ao usuário para anexar de novo.")
+        url_da_imagem(imagem)
+      end
+    end
+
+    def url_da_imagem(imagem)
+      bytes = imagem[:bytes]
+      blob = ActiveStorage::Blob.find_by(checksum: Digest::MD5.base64digest(bytes), byte_size: bytes.bytesize) ||
+             ActiveStorage::Blob.create_after_upload!(
+               io: StringIO.new(bytes), content_type: imagem[:tipo],
+               filename: "wiki-#{File.basename(imagem[:nome].to_s, '.*').parameterize.presence || 'imagem'}" \
+                         ".#{imagem[:tipo].split('/').last}"
+             )
+      Rails.application.routes.url_helpers.rails_blob_path(blob, only_path: true)
     end
 
     # ---- leituras ----

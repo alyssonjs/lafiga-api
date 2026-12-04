@@ -14,6 +14,10 @@ module Assistente
   # O tipo sai dos BYTES (a assinatura do arquivo), nunca do nome ou do `tipo` que o front diz; o que não for
   # reconhecido, ou passar dos tetos, vira `Responde::PerguntaInvalida` com a mensagem para o usuário.
   # Os anexos vão só na pergunta nova (não voltam no histórico) e não são guardados no servidor.
+  #
+  # AS IMAGENS PARA A WIKI (04/12/2026, a mesa): cada imagem anexada, e cada foto JPEG de dentro de um PDF, ganha uma
+  # referência `anexo:N` (um texto logo antes do bloco `image`). O ZaraGod põe `anexo:N` numa página da wiki e o
+  # `WikiDoMestre` troca pela URL da imagem guardada (`#imagens` dá os bytes de cada N).
   class Anexos
     MAXIMO = 5
     TETO_DA_IMAGEM = 5.megabytes
@@ -30,11 +34,15 @@ module Assistente
       new(anexos).blocos
     end
 
+    # { N => { bytes:, tipo:, nome: } }: as imagens com referência, depois de `blocos`.
+    attr_reader :imagens
+
     def initialize(anexos)
       @anexos = Array(anexos).map do |a|
         a = a.to_unsafe_h if a.respond_to?(:to_unsafe_h)
         a.to_h.symbolize_keys
       end
+      @imagens = {}
     end
 
     def blocos
@@ -42,7 +50,7 @@ module Assistente
       raise invalido("Mande no máximo #{MAXIMO} arquivos por vez.") if @anexos.size > MAXIMO
 
       total = 0
-      @anexos.map do |anexo|
+      @anexos.flat_map do |anexo|
         nome = File.basename(anexo[:nome].to_s.strip).first(120).presence || 'arquivo'
         bytes = decodifica(anexo[:dados], nome)
         total += bytes.bytesize
@@ -81,12 +89,16 @@ module Assistente
       if (tipo = tipo_da_imagem(bytes))
         raise invalido("A imagem #{nome} passa de 5 MB.") if bytes.bytesize > TETO_DA_IMAGEM
 
-        { type: 'image', source: { type: 'base64', media_type: tipo, data: Base64.strict_encode64(bytes) } }
+        imagem_com_referencia(bytes, tipo, nome, "A imagem anexada #{nome}")
       elsif bytes.start_with?('%PDF-')
         raise invalido("O PDF #{nome} passa de 10 MB.") if bytes.bytesize > TETO_DO_PDF
 
-        { type: 'document', title: nome,
-          source: { type: 'base64', media_type: 'application/pdf', data: Base64.strict_encode64(bytes) } }
+        documento = { type: 'document', title: nome,
+                      source: { type: 'base64', media_type: 'application/pdf', data: Base64.strict_encode64(bytes) } }
+        fotos = ImagensDoPdf.new(bytes).jpegs.each_with_index.flat_map do |jpeg, i|
+          imagem_com_referencia(jpeg, 'image/jpeg', nome, "A foto #{i + 1} de dentro do PDF #{nome}")
+        end
+        [documento, *fotos]
       elsif bytes.start_with?("PK\x03\x04".b) && extensao == 'xlsx'
         documento_de_texto(nome, Planilha.new(bytes).em_csv)
       elsif EXTENSOES_DE_TEXTO.include?(extensao)
@@ -98,6 +110,14 @@ module Assistente
       else
         raise invalido("Não sei ler #{nome}. Mande imagem (PNG, JPG, GIF, WebP), PDF, planilha (XLSX, CSV) ou texto.")
       end
+    end
+
+    def imagem_com_referencia(bytes, tipo, nome, descricao)
+      n = @imagens.size + 1
+      @imagens[n] = { bytes: bytes, tipo: tipo, nome: nome }
+      [{ type: 'text', text: "#{descricao} é a `anexo:#{n}`. Para pô-la numa página da Wiki: `anexo:#{n}` no campo " \
+                             "`image` (a capa) ou `![legenda](anexo:#{n})` no `content`." },
+       { type: 'image', source: { type: 'base64', media_type: tipo, data: Base64.strict_encode64(bytes) } }]
     end
 
     def tipo_da_imagem(bytes)
@@ -114,6 +134,65 @@ module Assistente
         texto = "#{texto.first(CARACTERES_POR_ARQUIVO)}\n[… cortado: o arquivo passa de #{CARACTERES_POR_ARQUIVO} caracteres]"
       end
       { type: 'document', title: nome, source: { type: 'text', media_type: 'text/plain', data: texto } }
+    end
+
+    # As fotos JPEG de dentro de um PDF, sem gem nova: cada objeto `/Subtype /Image` com `/Filter /DCTDecode` guarda o
+    # JPEG cru no stream (o tamanho no `/Length`, direto ou indireto). Ficam de fora as miúdas (enfeites, < 120 px),
+    # as em CMYK (o navegador mostra com as cores trocadas) e as que passam do teto; no máximo `MAXIMO`.
+    class ImagensDoPdf
+      MAXIMO = 12
+      LADO_MINIMO = 120
+
+      def initialize(bytes)
+        @bytes = bytes.b
+      end
+
+      def jpegs
+        achadas = []
+        posicao = 0
+        while achadas.size < MAXIMO && (m = /(?<!end)stream\r?\n/n.match(@bytes, posicao))
+          inicio = m.end(0)
+          dicionario = dicionario_antes(m.begin(0))
+          tamanho = tamanho_do_stream(dicionario, inicio)
+          break unless tamanho
+
+          dados = @bytes.byteslice(inicio, tamanho)
+          achadas << dados if foto?(dicionario, dados)
+          posicao = inicio + tamanho
+        end
+        achadas
+      end
+
+      private
+
+      # O dicionário do objeto: de `N G obj` até o `stream` (olha no máximo 4 KB para trás).
+      def dicionario_antes(fim)
+        comeco = [fim - 4096, 0].max
+        trecho = @bytes.byteslice(comeco, fim - comeco)
+        obj = trecho.rindex(/\d+\s+\d+\s+obj/n)
+        obj ? trecho.byteslice(obj, trecho.bytesize - obj) : ''
+      end
+
+      def tamanho_do_stream(dicionario, inicio)
+        if (m = %r{/Length\s+(\d+)\s+(\d+)\s+R}n.match(dicionario))
+          valor = /(?:\A|[^\d])#{m[1]}\s+#{m[2]}\s+obj\s*(\d+)/n.match(@bytes)
+          return valor[1].to_i if valor
+        elsif (m = %r{/Length\s+(\d+)}n.match(dicionario))
+          return m[1].to_i
+        end
+        fim = @bytes.index('endstream'.b, inicio)
+        fim && (fim - inicio)
+      end
+
+      def foto?(dicionario, dados)
+        return false unless dicionario.match?(%r{/Subtype\s*/Image}n) && dicionario.match?(%r{/DCTDecode}n)
+        return false if dicionario.match?(%r{/DeviceCMYK}n)
+        return false unless dados.start_with?("\xFF\xD8\xFF".b) && dados.bytesize <= TETO_DA_IMAGEM
+
+        largura = dicionario[%r{/Width\s+(\d+)}n, 1].to_i
+        altura = dicionario[%r{/Height\s+(\d+)}n, 1].to_i
+        largura >= LADO_MINIMO && altura >= LADO_MINIMO
+      end
     end
 
     # Uma planilha XLSX (um ZIP de XMLs) em CSV, aba por aba, sem gem nova: lê o diretório central do ZIP, abre só os

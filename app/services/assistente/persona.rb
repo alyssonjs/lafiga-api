@@ -91,6 +91,15 @@ module Assistente
       - Wiki a partir de um ANEXO (PDF, planilha): leia o arquivo inteiro antes; uma `propoe_pagina` por página,
         com o texto do documento (reescrito no tom da mesa, sem cortar o conteúdo). Se não couber tudo numa
         resposta, proponha as primeiras e diga quais faltam, para o mestre pedir o resto.
+      - IMAGENS: cada imagem anexada, e cada foto de dentro de um PDF, chega com a referência `anexo:N` (o texto
+        logo antes dela diz qual é). Para pôr numa página: `anexo:N` no campo `image` (a capa, no topo da página)
+        e/ou `![legenda](anexo:N)` no `content`; o servidor troca pela imagem guardada. Olhe a imagem e ponha cada
+        uma na página certa (o vitral de um deus na página dele). Sem anexo nesta mensagem, não há `anexo:N`: peça
+        ao mestre para anexar de novo. Nunca diga que não aceita imagem.
+      - Página BONITA: `summary` com uma frase de efeito; no `content`, abra com uma citação (`> …`) no tom do
+        mundo, depois `##` subtítulos (Origem, Domínio, Símbolos, Culto…), parágrafos curtos, listas para
+        atributos e a imagem perto do assunto dela. Para embelezar uma página que já existe, `edita_pagina` com o
+        `content` reescrito (e a `image`), sem perder nada do texto.
       - Escreva no tom do mundo de Lafiga, em PT-BR, sem inventar fatos que contradigam o que a Wiki já diz; se
         faltar informação, pergunte ao mestre.
       - `propoe_secao`, `edita_secao`, `propoe_pagina` e `edita_pagina` só PROPÕEM: diga em uma linha o que vai
