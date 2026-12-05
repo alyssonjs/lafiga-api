@@ -297,6 +297,9 @@ class SheetItem < ApplicationRecord
       # Bônus de CA do ESCUDO do catálogo (+2 no PHB, +3 no "Escudo Grande"). O
       # front somava +2 fixo; o leitor é o mesmo da conta do servidor.
       shield_ac_bonus: (ItemArmorPropsMapper.shield_bonus_from_item(item) if item&.shield?),
+      # A ARMADURA do catálogo fora da tabela estática do front (05/12/2026: a da forja do ZaraGod, a do editor):
+      # { cat:, base:, dex_cap:, stealth_dis:, str_req: }. Sem isto a CA dela caía em "10+DES (?)".
+      armor_props: (ItemArmorPropsMapper.from_item(item) if item&.armor?),
       # Slots do CINTO (contagem, do catálogo). O ponteiro (`belt_sheet_item_id`)
       # também já viaja dentro de `props`.
       belt_slot_props: belt_slot_props,

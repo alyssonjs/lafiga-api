@@ -57,6 +57,10 @@ class ItemWeaponPropsMapper
       }
       out[:chibi_weapon_svg_id] = p['chibi_weapon_svg_id'].to_s if p['chibi_weapon_svg_id'].present?
       out[:card_icon_id] = p['card_icon_id'].to_s if p['card_icon_id'].present?
+      # O tipo do dano (05/12/2026): o front só conhece cortante/perfurante/concussao; sem ele a arma fora da tabela
+      # estática saía sempre "perfurante" no ataque.
+      dt = damage_type_from(p['damage_type'])
+      out[:damage_type] = dt if dt
       out[:ammunition] = true if ammunition_flag
       ammo_idx = p['ammunition_index'].presence || p['ammo_index'].presence
       out[:ammunition_index] = ammo_idx.to_s if ammunition_flag && ammo_idx.present?
@@ -68,6 +72,15 @@ class ItemWeaponPropsMapper
     end
 
     private
+
+    DAMAGE_TYPES = { 'cortante' => 'cortante', 'slashing' => 'cortante', 'perfurante' => 'perfurante',
+                     'piercing' => 'perfurante', 'concussao' => 'concussao', 'bludgeoning' => 'concussao' }.freeze
+
+    def damage_type_from(raw)
+      return nil if raw.blank?
+
+      DAMAGE_TYPES[I18n.transliterate(raw.to_s.strip.downcase)]
+    end
 
     def truthy?(v)
       v == true || v.to_s.downcase == 'true'

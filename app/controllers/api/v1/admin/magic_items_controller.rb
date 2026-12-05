@@ -26,6 +26,11 @@ class Api::V1::Admin::MagicItemsController < ApplicationController
     :save_dc,
     # custo em cargas — comum a QUALQUER kind; ausente/0 = efeito passivo.
     :charge_cost,
+    # apply_condition / target_vulnerability: rodadas (0 = até removerem) e o TR que evita; ignore_difficult_terrain:
+    # full|partial. Fora do permit, salvar no compêndio apagava os três (05/12/2026).
+    :turns,
+    :mode,
+    { save: [:ability, :dc] },
     { damage_types: [] },
     { conditions: [] },
     { abilities: [] },

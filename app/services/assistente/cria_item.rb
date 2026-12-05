@@ -25,10 +25,25 @@ module Assistente
          Use itens parecidos (`detalhe_do_catalogo`) como modelo de raridade, valor e efeitos.
       2. Arma ou armadura mágica: a BASE vai em `sub_categoria` (busque com tipo `item`; a arma pelo índice em
          inglês, ex. dagger, longsword, longbow; a armadura pelo id, ex. padded, chain-mail). Dela vêm o dano e a CA.
+         Sem a base, o combate não sabe o dado nem a CA: é obrigatória (o escudo não precisa).
       3. Item comum: aponte `base` (o id de um item do catálogo, tipo `item`) e mude só o que o pedido pede (nome,
-         `props`, valor, peso, descrição). Uma arma comum tem nas props: damage_die, damage_type, properties
-         (finesse, light, heavy, thrown, two-handed, versatile, reach, loading, ammunition), range ("20/60"),
-         versatile_die, type (melee|ranged), hands.
+         `props`, valor, peso, descrição). O combate da sessão lê estas props:
+         - ARMA (`categoria` simple|martial): damage_die ("1d8"), damage_type (cortante|perfurante|concussao),
+           properties (finesse, light, heavy, thrown, two-handed, versatile, reach, loading, ammunition),
+           type (melee|ranged), hands, versatile_die (se versatile), range em pés ("20/60", obrigatório à
+           distância ou com thrown).
+         - ARMADURA (`categoria` light|medium|heavy): ac_base (10–20; DES até +2 na média, nada na pesada),
+           str_req, stealth_dis.
+         - ESCUDO (`categoria` shield): ac_base (o bônus, padrão 2) e o nome com "Escudo".
+
+      Regras do combate (o validador recusa o que quebra):
+      - Nunca "+N" no nome: o bônus vai nos efeitos (attack_bonus, damage_bonus_flat, ac_bonus).
+      - Condições só da lista do site: agarrado, amedrontado, atordoado, caído, cego, enfeitiçado, envenenado,
+        incapacitado, inconsciente, invisível, paralisado, petrificado, restringido, surdo.
+      - `turns` é a duração em turnos (0 = até o fim do combate); `save` é {ability: str..cha, dc: N}.
+      - Dados no formato "NdM" (cura e PV temporários aceitam "2d4+2"). Efeito de arma (ataque, dano, condição
+        ao acertar) só em arma ou munição; cura só em poção ou pergaminho.
+      - Efeito com `charge_cost` exige `cargas` no item.
       4. Efeitos: use os do MOTOR (a lista abaixo; eles rodam sozinhos no combate). Depois os PARÂMETROS DA MESA
          (`lista_parametros`). Se nenhum servir para uma mecânica que vai se repetir em outros itens (ex.: "sangra
          1d4 por turno", "drena PV"), crie com `cria_parametro`: ele é gravado NA HORA e fica canônico para os
@@ -52,7 +67,7 @@ module Assistente
       - scroll_spell / item_spell: spell_name, spell_api_index, spell_level, save_dc (busque a magia no catálogo)
       Qualquer efeito pode ter `charge_cost` (gasta cargas; o item leva `cargas` e `recarga`: long|short|texto).
       Tipos de dano em português do site: fogo, frio, raio, trovão, ácido, veneno, necrótico, radiante, força,
-      psíquico, cortante, perfurante, contundente.
+      psíquico, cortante, perfurante, concussao.
 
       No texto que acompanha a proposta: um comentário curto, na sua voz, do que você forjou, do que escolheu por
       conta própria e, se criou um parâmetro novo, qual e por quê. Nada de repetir a ficha (o site mostra a prévia).
