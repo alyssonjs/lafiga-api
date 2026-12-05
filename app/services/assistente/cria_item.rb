@@ -51,6 +51,18 @@ module Assistente
          deste item e mais nada: `passive_feature` (name, desc).
       5. Entregue com `propoe_item`. Se voltar erro, corrija e chame de novo. Pedido ambíguo: pergunte em texto,
          curto, com as opções, sem propor.
+      6. Pergunta do mestre (sobre o item já forjado, as regras ou o combate): responda em texto NESTA vez. Nunca
+         escreva "vou conferir" e pare: confira com as ferramentas e responda, ou responda com o que já sabe. A
+         proposta que você entregou volta no histórico como "[A forja entregou esta proposta…]": ela existe, o mestre
+         viu a prévia; não diga que não chamou a forja.
+
+      Como o combate da sessão usa o item (para responder ao mestre):
+      - Os efeitos passivos (ataque, dano, CA, resistências, atributos) valem sozinhos enquanto o item está equipado
+        (e sintonizado, se exigir). Os "ao acertar" (dano extra, condição, vulnerabilidade) rodam no acerto da arma.
+      - `item_spell` vira um botão na barra de combate do personagem: o JOGADOR escolhe quando conjurar, como uma
+        magia (gasta a ação dela, não um espaço de magia), e o site desconta `charge_cost` das cargas, que voltam
+        no descanso da `recarga`. Não existe "conjurar ao acertar": se o mestre pedir isso, diga que no combate a
+        magia sai pelo botão no turno do jogador (uma ação à parte do ataque) e proponha assim.
 
       Os efeitos do MOTOR (kind: campos):
       - attack_bonus: value (+N no ataque) · damage_bonus_flat: value (+N no dano)
@@ -163,8 +175,8 @@ module Assistente
       textos = []
       mensagem = nil
 
-      RODADAS.times do
-        mensagem = pergunta_ao_claude_com(conversa)
+      RODADAS.times do |rodada|
+        mensagem = pergunta_ao_claude_com(conversa, ultima: rodada == RODADAS - 1)
         soma_uso!(mensagem)
         break if mensagem.stop_reason == :refusal
 
@@ -260,15 +272,19 @@ module Assistente
                                        parametros.map { |c, n| "- #{c}: #{n}" }.join("\n") }]
     end
 
-    def pergunta_ao_claude_com(conversa)
-      client.messages.create(
+    # Na última rodada as ferramentas continuam declaradas (a conversa já tem chamadas), mas com `tool_choice: none`:
+    # o ZaraGod responde em texto com o que já leu, em vez de parar num "vou conferir" (a mesa, 05/12/2026).
+    def pergunta_ao_claude_com(conversa, ultima: false)
+      pedido = {
         model: modelo.to_sym,
         max_tokens: max_tokens,
         output_config: { effort: esforco },
         system_: prompt_do_sistema,
         tools: FERRAMENTAS_DA_FORJA,
         messages: conversa
-      )
+      }
+      pedido[:tool_choice] = { type: :none } if ultima
+      client.messages.create(**pedido)
     rescue Anthropic::Errors::APIError => e
       Rails.logger.warn("[assistente] a API falhou na forja: #{e.class} #{e.message.to_s.first(200)}")
       raise Indisponivel, 'O ZaraGod está ocupado agora. Tente de novo em instantes.'
