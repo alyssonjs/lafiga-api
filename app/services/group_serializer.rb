@@ -66,6 +66,10 @@ class GroupSerializer
     return h unless sheet
 
     h[:level] = CharacterRules.total_level(sheet)
+    # O HP do grupo (09/12): o jogador vê a barra de vida dos aliados no mapa da sessão.
+    h[:hp_current] = sheet.hp_current
+    h[:hp_max] = sheet.hp_max
+    h[:temp_hp] = sheet.temp_hp
     h[:race_name] = sheet.race&.name
     pk = roster_primary_sheet_klass(sheet)
     if pk&.klass
