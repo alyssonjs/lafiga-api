@@ -49,12 +49,49 @@ module Assistente
       },
       {
         name: 'ficha_do_personagem',
-        description: 'A ficha de um personagem que o usuário pode ver: raça, classes, atributos, PV, XP, talentos, ' \
-                     'magias, itens, moedas e as próximas sessões dele.',
+        description: 'A ficha COMPLETA de um personagem que o usuário pode ver: raça, classes e subclasses, atributos, ' \
+                     'PV, XP, talentos, magias, itens, moedas, as próximas sessões e, em `calculado`, o que a ficha ' \
+                     'da tela calcula: recursos de classe com total/gasto/restante (pontos de chi, fúria, inspiração, ' \
+                     'feitiçaria…), espaços de magia e os gastos, condições, exaustão, concentração, CA, ' \
+                     'deslocamento, sentidos, salvaguardas, proficiências, traços, características de classe e ' \
+                     'subclasse, conjuração e companheiros.',
         input_schema: {
           type: 'object',
           properties: { personagem_id: { type: 'integer' } },
           required: %w[personagem_id]
+        }
+      }
+    ].freeze
+
+    # O CATÁLOGO DO JOGO (10/12): tudo o que a mesa pôs no site — classes, subclasses (as da lista estendida também),
+    # raças, sub-raças, antecedentes, talentos, magias, itens mágicos e monstros. Só leitura, a mesma do criador.
+    FERRAMENTAS_DO_CATALOGO = [
+      {
+        name: 'busca_no_catalogo',
+        description: 'Busca no catálogo do JOGO (o que a mesa cadastrou no site, inclusive a lista estendida) por ' \
+                     'nome ou id, até 20. A subclasse também pela classe ("monge" lista as do monge). Devolve id e nome.',
+        input_schema: {
+          type: 'object',
+          properties: {
+            tipo: { type: 'string', enum: CatalogoDaCriacao::TIPOS },
+            termo: { type: 'string', description: 'Parte do nome (PT ou EN) ou do id; vazio lista os primeiros.' }
+          },
+          required: %w[tipo]
+        }
+      },
+      {
+        name: 'detalhe_do_catalogo',
+        description: 'Tudo de um registro do catálogo: a classe (características por nível, perícias, subclasses, ' \
+                     'magia), a subclasse (características e regras de cada nível), a raça e a sub-raça (traços, ' \
+                     'bônus, idiomas), o antecedente (característica, perícias, traços de personalidade), a magia, ' \
+                     'o talento, o item mágico, o monstro. Use antes de responder sobre regras de algo do jogo.',
+        input_schema: {
+          type: 'object',
+          properties: {
+            tipo: { type: 'string', enum: CatalogoDaCriacao::TIPOS },
+            id: { type: 'string', description: 'O id que a busca devolveu (ou o nome exato).' }
+          },
+          required: %w[tipo id]
         }
       }
     ].freeze
@@ -121,7 +158,7 @@ module Assistente
       }
     ].freeze
 
-    TODAS_AS_FERRAMENTAS = (FERRAMENTAS + FERRAMENTAS_DO_DIARIO + AgendaDoUsuario::FERRAMENTAS +
+    TODAS_AS_FERRAMENTAS = (FERRAMENTAS + FERRAMENTAS_DO_CATALOGO + FERRAMENTAS_DO_DIARIO + AgendaDoUsuario::FERRAMENTAS +
                             WikiDoMestre::FERRAMENTAS).freeze
 
     class NaoEncontrado < StandardError; end
@@ -141,6 +178,8 @@ module Assistente
       when 'sessoes' then sessoes(entrada)
       when 'personagens' then personagens(entrada['termo'])
       when 'ficha_do_personagem' then ficha(entrada['personagem_id'])
+      when 'busca_no_catalogo' then CatalogoDaCriacao.busca(entrada['tipo'], entrada['termo'])
+      when 'detalhe_do_catalogo' then CatalogoDaCriacao.detalhe(entrada['tipo'], entrada['id'])
       when 'notas_da_campanha' then notas_da_campanha(entrada)
       when 'anota_na_campanha' then propoe_no_diario('anota', entrada)
       when 'atualiza_nota' then propoe_no_diario('atualiza_nota', entrada)
@@ -194,7 +233,10 @@ module Assistente
 
     def sessoes(e)
       base = Schedule.for_player_index(@user)
-      return { sessao: sessao_completa(base.find_by(id: e['sessao_id'])) } if e['sessao_id'].present?
+      if e['sessao_id'].present?
+        limite = ActiveModel::Type::Boolean.new.cast(e['inteiro']) ? CORTE_INTEIRO : CORTE
+        return { sessao: sessao_completa(base.find_by(id: e['sessao_id']), limite) }
+      end
 
       if e['personagem_id'].present?
         personagem = personagens_visiveis.find_by(id: e['personagem_id'])
@@ -231,7 +273,7 @@ module Assistente
       }.compact
     end
 
-    def sessao_completa(s)
+    def sessao_completa(s, limite = CORTE)
       raise NaoEncontrado, 'Sessão não encontrada (ou você não pode vê-la).' unless s
 
       dados = resumo_da_sessao(s).merge(
@@ -277,8 +319,52 @@ module Assistente
         itens: f.sheet_items.sort_by { |i| [i.equipped ? 0 : 1, i.position.to_i] }.first(60).map do |i|
           { nome: i.item_name, qtd: i.quantity, equipado: i.equipped || nil }.compact
         end,
-        proximas_sessoes: c.group_id ? proximas_do_grupo(c.group_id) : []
+        proximas_sessoes: c.group_id ? proximas_do_grupo(c.group_id) : [],
+        calculado: ficha_calculada(f)
       ).compact
+    end
+
+    CORTE_DA_DESCRICAO = 400
+
+    # O que a FICHA da tela mostra, calculado pelo mesmo `CharacterSheetSummaryService` (10/12): os recursos de
+    # classe com o total, o gasto e o que resta (chi, fúria, inspiração…), os espaços de magia, o estado da mesa
+    # (condições, exaustão, concentração, dados de vida), CA, deslocamento, sentidos, salvaguardas, proficiências,
+    # traços, características de classe e subclasse, conjuração e companheiros. Sem `sync` (só lê, nada grava).
+    def ficha_calculada(sheet)
+      r = CharacterSheetSummaryService.call(sheet_id: sheet.id, sync: false).result
+      return nil unless r.is_a?(Hash)
+
+      estado = (r[:runtime_state] || {}).except(:updated_at, 'updated_at')
+      {
+        recursos_de_classe: (r[:resources] || {}).transform_values do |v|
+          v.is_a?(Hash) && v[:total] ? v.merge(restante: [v[:total].to_i - v[:used].to_i, 0].max) : v
+        end,
+        estado_na_mesa: estado,
+        ca: r.dig(:equipment, :ac),
+        bonus_de_proficiencia: r[:prof_bonus],
+        atributos: r.dig(:abilities, :scores), modificadores: r.dig(:abilities, :mods),
+        deslocamento: r[:movement], sentidos: r[:senses], salvaguardas: r[:saving_throws],
+        proficiencias: r[:proficiencies],
+        conjuracao: r[:conjuration],
+        tracos: Array(r[:traits]).map { |t| { nome: t[:name], descricao: corta_em(t[:description]) } },
+        caracteristicas: Array(r[:features]).map do |t|
+          { nome: t[:name], nivel: t[:level], origem: t[:source].presence, descricao: corta_em(t[:desc] || t[:description]) }.compact
+        end,
+        antecedente: r[:background].is_a?(Hash) ? r[:background].slice(:name, :feature, :personality_traits, :ideals, :bonds, :flaws) : nil,
+        talentos: Array(r[:feats]).map { |t| t.is_a?(Hash) ? (t[:name] || t['name']) : t },
+        equipado: r.dig(:equipment, :equipped),
+        armas_naturais: r[:natural_weapons].presence,
+        companheiros: r[:companions].presence,
+        ajustes_do_mestre: r[:dm_overrides].presence
+      }.compact
+    rescue StandardError => e
+      Rails.logger.warn("[Assistente] ficha calculada #{sheet.id}: #{e.class}: #{e.message}")
+      nil
+    end
+
+    def corta_em(texto, limite = CORTE_DA_DESCRICAO)
+      limpo = ActionController::Base.helpers.strip_tags(texto.to_s).gsub(/\s+/, ' ').strip
+      limpo.length > limite ? "#{limpo.first(limite)}…" : limpo
     end
 
     def magias(sheet)

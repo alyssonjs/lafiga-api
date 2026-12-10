@@ -138,10 +138,12 @@ module Assistente
         'damage_type' => x['tipo_de_dano'].to_s, 'range' => x['alcance'].to_s }
     end
 
+    # O `[modelo]` no começo das notas é como o front acha o sprite do NPC (`receitaDoNpc`).
     def notas(m, itens)
       partes = Array(m['tracos']).map { |t| "#{t['nome']}: #{t['descricao']}" }
       partes << "Itens: #{itens.map(&:name).join(', ')}" if itens.any?
-      partes.join("\n")
+      texto = partes.join("\n")
+      m['modelo'].present? ? "[#{m['modelo']}] #{texto}".strip : texto
     end
 
     # O payload do catálogo de monstros (o formato do bestiário: `Monster#to_payload`).

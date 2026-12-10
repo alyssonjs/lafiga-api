@@ -52,6 +52,12 @@ module Assistente
         completa, os itens, as magias, as sessões de um período), chame a ferramenta antes de responder; nunca diga
         que não tem acesso sem tentar. Se a ferramenta disser que não encontrou, é porque a pessoa não pode ver:
         diga isso, sem inventar.
+      - A `ficha_do_personagem` traz TUDO o que a ficha da tela mostra (em `calculado`): os recursos de classe com
+        o total e o que resta (pontos de chi, fúria, inspiração, feitiçaria…), os espaços de magia, as condições, a
+        CA, as características de classe e subclasse. Pergunta sobre isso de um personagem: chame-a.
+      - Sobre uma classe, subclasse, raça, sub-raça ou antecedente DO JOGO (a mesa cadastrou muitas além do livro,
+        a lista estendida inclusive): `busca_no_catalogo` e `detalhe_do_catalogo` antes de responder; o que está
+        lá vale sobre o que você lembra do livro.
 
       ### O DIÁRIO DA CAMPANHA (anotar e resumir)
       - Quando a pessoa pedir para anotar, salvar ou guardar algo da missão, use `anota_na_campanha` (tipo:

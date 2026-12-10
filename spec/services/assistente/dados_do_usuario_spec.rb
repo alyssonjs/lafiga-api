@@ -39,6 +39,29 @@ RSpec.describe Assistente::DadosDoUsuario do
       .to raise_error(described_class::NaoEncontrado)
   end
 
+  it 'a ficha traz o calculado da tela: os pontos de chi com o total, o gasto e o que resta' do
+    monge = Klass.find_or_create_by!(api_index: 'monk') { |k| k.name = 'Monge'; k.hit_die = 8; k.subclass_level = 3 }
+    ficha = create(:sheet, character: meu, current_level: 6)
+    create(:sheet_klass, sheet: ficha, klass: monge, level: 6)
+    create(:sheet_runtime_state, sheet: ficha, class_resources_used: { 'ki' => 2 }, conditions: ['envenenado'])
+
+    calc = described_class.new(jogador).executa('ficha_do_personagem', { 'personagem_id' => meu.id })[:calculado]
+    expect(calc[:recursos_de_classe][:ki]).to include(total: 6, used: 2, restante: 4)
+    expect(calc[:estado_na_mesa][:conditions]).to eq(['envenenado'])
+  end
+
+  it 'o catálogo do jogo acha a subclasse da lista estendida pela classe e lê as características por nível' do
+    monge = Klass.find_or_create_by!(api_index: 'monk') { |k| k.name = 'Monge'; k.hit_die = 8; k.subclass_level = 3 }
+    create(:sub_klass, klass: monge, name: 'Caminho da Sombra', api_index: 'way-of-shadow',
+                       levels_json: [{ level: 3, features: [{ name: 'Artes Sombrias', description: '<p>Gaste 2 de chi.</p>' }] }])
+
+    achadas = described_class.new(jogador).executa('busca_no_catalogo', { 'tipo' => 'subclasse', 'termo' => 'monge' })
+    expect(achadas.map { |r| r[:nome] }).to include('Caminho da Sombra')
+
+    sub = described_class.new(jogador).executa('detalhe_do_catalogo', { 'tipo' => 'subclasse', 'id' => 'way-of-shadow' })
+    expect(sub[:niveis].first[:caracteristicas].first).to eq(nome: 'Artes Sombrias', descricao: 'Gaste 2 de chi.')
+  end
+
   describe 'o diário da campanha' do
     let(:outro_grupo) { alheio.group }
 

@@ -333,7 +333,7 @@ module Assistente
         (@acoes ||= []) << { tipo: dado[:tipo] || 'agenda', resumo: dado[:resumo], proposta: dado[:proposta] }
       end
       { type: 'tool_result', tool_use_id: chamada.id, content: dado.to_json }
-    rescue DadosDoUsuario::NaoEncontrado => e
+    rescue DadosDoUsuario::NaoEncontrado, ArgumentError => e
       { type: 'tool_result', tool_use_id: chamada.id, is_error: true, content: e.message }
     end
 

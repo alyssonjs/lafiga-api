@@ -101,14 +101,17 @@ module Assistente
               description: 'nome, raca, sub_raca, classe, subclasse, nivel, antecedente, alinhamento (id), ' \
                            'metodo_atributos (padrao|compra), atributos_base {str,dex,con,int,wis,cha}, ' \
                            'atributos_raciais_escolhidos [], pericias [], asi [{nivel, talento | atributos}], ' \
-                           'truques [], magias [], escolhas {nivel: {chave: [..]}}, itens [], papel, descricao'
+                           'truques [], magias [], escolhas {nivel: {chave: [..]}}, itens [], papel, descricao, ' \
+                           'aparencia {genero, pele, olhos, cabelo, cor_do_cabelo, barba, cor_da_barba, ' \
+                           'sobrancelhas, expressao, cores_da_roupa {primaria, secundaria, destaque, couro, metal}}'
             },
             monstro: {
               type: 'object',
               description: 'nome, tamanho (tiny|small|medium|large|huge|gargantuan), tipo, alinhamento, nd, ca, ' \
                            'pv, dado_de_vida, deslocamento (m), atributos {str..cha}, pericias {nome: bonus}, ' \
                            'resistencias [], imunidades [], sentidos, idiomas [], tracos [{nome, descricao}], ' \
-                           'acoes [{nome, descricao, acerto, dano (ex. 1d6+2), tipo_de_dano, alcance}], itens []'
+                           'acoes [{nome, descricao, acerto, dano (ex. 1d6+2), tipo_de_dano, alcance}], itens [], ' \
+                           'aparencia {modelo}'
             },
             itens_novos: {
               type: 'array',
@@ -212,7 +215,7 @@ module Assistente
 
     # Com a sessão (04/12/2026): o grupo da mesa vai junto, para o ND e o nível saírem na medida dos personagens.
     def prompt_do_sistema
-      blocos = [{ type: 'text', text: "#{persona}\n#{REGRAS_DA_CRIACAO}", cache_control: { type: 'ephemeral' } }]
+      blocos = [{ type: 'text', text: "#{persona}\n#{REGRAS_DA_CRIACAO}\n#{AparenciaLpc.texto_das_opcoes}", cache_control: { type: 'ephemeral' } }]
       return blocos if contexto_da_sessao.blank?
 
       blocos + [{ type: 'text', text: "#{contexto_da_sessao}\n#{REGRA_DO_GRUPO}", cache_control: { type: 'ephemeral' } }]
@@ -273,13 +276,14 @@ module Assistente
           atributos: a[:atributos_finais], pericias: a[:pericias],
           asi: a[:asi].map { |x| x[:talento] ? "#{x[:nivel]}: #{x[:talento].name}" : "#{x[:nivel]}: +#{x[:atributos].join('/+')}" },
           truques: a[:truques].map(&:name), magias: a[:magias].map(&:name),
-          itens: a[:itens].map { |i| i[:nome] || i[:novo] }, papel: a[:papel], descricao: a[:descricao]
+          itens: a[:itens].map { |i| i[:nome] || i[:novo] }, papel: a[:papel], descricao: a[:descricao],
+          aparencia: a[:aparencia]
         })
       end
 
       def monstro(m)
         m.slice('nome', 'tamanho', 'tipo', 'nd', 'ca', 'pv', 'atributos', 'tracos', 'acoes')
-         .merge('itens' => Array(m['itens']).map { |i| i[:nome] || i[:novo] })
+         .merge('itens' => Array(m['itens']).map { |i| i[:nome] || i[:novo] }, 'modelo' => m['modelo'])
       end
     end
   end

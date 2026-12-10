@@ -47,7 +47,7 @@ module Assistente
           }.compact,
           background: a[:antecedente] ? { backgroundName: a[:antecedente].name, backgroundKey: a[:antecedente].api_index } : {},
           equipment: {},
-          avatar: { customization: {} }
+          avatar: { customization: a[:aparencia] || {} }
         }
       }
     end

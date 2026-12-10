@@ -146,7 +146,8 @@ module Assistente
         pericias: pericias, asi: asis, truques: magias&.dig(:truques) || [], magias: magias&.dig(:magias) || [],
         escolhas: a['escolhas'].is_a?(Hash) ? a['escolhas'] : {}, regra: regra,
         itens: itens_da_ficha!(a['itens'], 'aliado.itens'),
-        papel: a['papel'].to_s.first(120), descricao: a['descricao'].to_s.first(2000)
+        papel: a['papel'].to_s.first(120), descricao: a['descricao'].to_s.first(2000),
+        aparencia: aparencia_do_aliado(a, raca)
       }
     end
 
@@ -310,7 +311,16 @@ module Assistente
       if m['nome'].present? && Monster.exists?(slug: m['nome'].to_s.parameterize)
         @avisos << "já existe um monstro '#{m['nome']}' no catálogo; o novo ganha outro slug."
       end
-      @resolvida[:monstro] = m.merge('itens' => itens_da_ficha!(m['itens'], 'monstro.itens'))
+      modelo, avisos = AparenciaLpc.do_monstro(m['aparencia'])
+      @avisos.concat(avisos)
+      @resolvida[:monstro] = m.except('aparencia').merge('itens' => itens_da_ficha!(m['itens'], 'monstro.itens'), 'modelo' => modelo)
+    end
+
+    # A aparência no LPC (o Zaragod sugere; o que fugir da lista cai no padrão, com aviso).
+    def aparencia_do_aliado(a, raca)
+      custom, avisos = AparenciaLpc.do_aliado(a['aparencia'], raca&.api_index.presence || raca&.name)
+      @avisos.concat(avisos)
+      custom
     end
   end
 end
