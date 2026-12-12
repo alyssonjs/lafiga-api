@@ -281,6 +281,8 @@ class Api::V1::Public::EquipmentController < ApplicationController
     rel = relation_for_category(idx)
     return [] if rel.nil?
 
+    # o catálogo do jogo da vila (L1.12: o graveto, a lasca, o cantil de casca) não é do VTT
+    rel = rel.where('items.category IS DISTINCT FROM ?', Sobreviventes::Coleta::CATEGORIA)
     rel.includes(crafting_recipe: { ingredients: [:ingredient_item, :spell] }).to_a
   end
 

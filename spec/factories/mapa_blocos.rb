@@ -5,7 +5,7 @@ FactoryBot.define do
     association :battle_map, :vila
     bc { 0 }
     bl { 0 }
-    terreno { { 'camadas' => {} } }
+    terreno { MapaBloco.terreno_vazio(battle_map, bc, bl) }
     objetos { [] }
   end
 end

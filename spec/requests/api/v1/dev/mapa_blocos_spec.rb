@@ -15,6 +15,10 @@ RSpec.describe 'Api::V1::Dev::MapaBlocosController', type: :request do
     { id: "arvore-#{col}-#{lin}", tipo: 'arvore', especie: 'carvalho', col: col, lin: lin }
   end
 
+  def vazio(bc, bl)
+    MapaBloco.terreno_vazio(mapa, bc, bl)
+  end
+
   def envia(blocos, user = dono, geracao: nil)
     corpo = { blocos: blocos }
     corpo[:geracao] = geracao if geracao
@@ -26,7 +30,7 @@ RSpec.describe 'Api::V1::Dev::MapaBlocosController', type: :request do
   end
 
   it 'grava a leva e diz a versão de cada bloco' do
-    envia([{ bc: 0, bl: 0, terreno: { camadas: {} }, objetos: [arvore(1, 1)] }, { bc: 2, bl: 2, terreno: { camadas: {} }, objetos: [] }])
+    envia([{ bc: 0, bl: 0, terreno: vazio(0, 0), objetos: [arvore(1, 1)] }, { bc: 2, bl: 2, terreno: vazio(2, 2), objetos: [] }])
 
     expect(response).to have_http_status(:ok)
     expect(response.parsed_body['blocos']).to eq([{ 'bc' => 0, 'bl' => 0, 'versao' => 1 }, { 'bc' => 2, 'bl' => 2, 'versao' => 1 }])
@@ -35,7 +39,7 @@ RSpec.describe 'Api::V1::Dev::MapaBlocosController', type: :request do
   end
 
   it 'mudar um bloco sobe a versão dele e avisa só ele' do
-    envia([{ bc: 0, bl: 0, terreno: { camadas: {} }, objetos: [] }, { bc: 1, bl: 0, terreno: { camadas: {} }, objetos: [] }])
+    envia([{ bc: 0, bl: 0, terreno: vazio(0, 0), objetos: [] }, { bc: 1, bl: 0, terreno: vazio(1, 0), objetos: [] }])
 
     expect { muda(1, 0, { objetos: [arvore(45, 3)] }) }
       .to have_broadcasted_to(MapChannel.stream_name(mapa))
@@ -46,7 +50,7 @@ RSpec.describe 'Api::V1::Dev::MapaBlocosController', type: :request do
   end
 
   it 'um bloco inválido na leva: 422, e nada gravado' do
-    envia([{ bc: 0, bl: 0, terreno: { camadas: {} }, objetos: [] }, { bc: 1, bl: 0, terreno: { camadas: {} }, objetos: [arvore(1, 1)] }])
+    envia([{ bc: 0, bl: 0, terreno: vazio(0, 0), objetos: [] }, { bc: 1, bl: 0, terreno: vazio(1, 0), objetos: [arvore(1, 1)] }])
 
     expect(response).to have_http_status(:unprocessable_entity)
     expect(response.parsed_body['errors'].join).to include('bloco 1,0')
@@ -54,7 +58,7 @@ RSpec.describe 'Api::V1::Dev::MapaBlocosController', type: :request do
   end
 
   it 'com a geração, o mapa guarda a semente e as versões de quem o gerou' do
-    envia([{ bc: 0, bl: 0, terreno: { camadas: {} }, objetos: [] }], geracao: { semente: 7, versao_do_gerador: 1, versao_dos_biomas: 1 })
+    envia([{ bc: 0, bl: 0, terreno: vazio(0, 0), objetos: [] }], geracao: { semente: 7, versao_do_gerador: 1, versao_dos_biomas: 1 })
 
     expect(response).to have_http_status(:ok)
     expect(response.parsed_body['geracao']).to eq('semente' => 7, 'versao_do_gerador' => 1, 'versao_dos_biomas' => 1)
@@ -62,10 +66,10 @@ RSpec.describe 'Api::V1::Dev::MapaBlocosController', type: :request do
   end
 
   it 'a geração pela metade, ou com versão inválida, é 422 e nada é gravado' do
-    envia([{ bc: 0, bl: 0, terreno: { camadas: {} }, objetos: [] }], geracao: { semente: 7, versao_do_gerador: 1 })
+    envia([{ bc: 0, bl: 0, terreno: vazio(0, 0), objetos: [] }], geracao: { semente: 7, versao_do_gerador: 1 })
     expect(response).to have_http_status(:unprocessable_entity)
 
-    envia([{ bc: 0, bl: 0, terreno: { camadas: {} }, objetos: [] }], geracao: { semente: 7, versao_do_gerador: 0, versao_dos_biomas: 1 })
+    envia([{ bc: 0, bl: 0, terreno: vazio(0, 0), objetos: [] }], geracao: { semente: 7, versao_do_gerador: 0, versao_dos_biomas: 1 })
     expect(response).to have_http_status(:unprocessable_entity)
     expect(response.parsed_body['errors'].join).to include('o mapa')
 
@@ -73,16 +77,16 @@ RSpec.describe 'Api::V1::Dev::MapaBlocosController', type: :request do
     expect(mapa.reload.versao_do_gerador).to be_nil
   end
 
-  it 'o carimbo com a folha e o recorte (o formato antigo) é recusado' do
+  it 'o objeto do formato 1 (o carimbo, com a folha e o recorte) é recusado' do
     velho = { id: 'carimbo-0', tipo: 'carimbo', folha: 'ponte', ret: { x: 96, y: 0, w: 96, h: 77 }, x: 32, y: 32 }
-    envia([{ bc: 0, bl: 0, terreno: { camadas: {} }, objetos: [velho] }])
+    envia([{ bc: 0, bl: 0, terreno: vazio(0, 0), objetos: [velho] }])
 
     expect(response).to have_http_status(:unprocessable_entity)
     expect(mapa.mapa_blocos.count).to eq(0)
   end
 
   it 'só quem escreve no mapa (o dono, o Mestre) grava' do
-    envia([{ bc: 0, bl: 0, terreno: { camadas: {} }, objetos: [] }], jogador)
+    envia([{ bc: 0, bl: 0, terreno: vazio(0, 0), objetos: [] }], jogador)
     expect(response).to have_http_status(:forbidden)
 
     muda(0, 0, { objetos: [] }, jogador)
@@ -93,7 +97,7 @@ RSpec.describe 'Api::V1::Dev::MapaBlocosController', type: :request do
     envia([])
     expect(response).to have_http_status(:unprocessable_entity)
 
-    envia(Array.new(10) { |i| { bc: i % 3, bl: i / 3, terreno: { camadas: {} }, objetos: [] } })
+    envia(Array.new(10) { |i| { bc: i % 3, bl: i / 3, terreno: vazio(i % 3, i / 3), objetos: [] } })
     expect(response).to have_http_status(:unprocessable_entity)
   end
 end

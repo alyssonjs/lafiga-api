@@ -1,0 +1,710 @@
+{
+ "peles": {
+  "light": "Clara",
+  "amber": "Âmbar",
+  "olive": "Oliva",
+  "taupe": "Parda",
+  "bronze": "Bronze",
+  "brown": "Morena",
+  "black": "Negra",
+  "lavender": "Lavanda",
+  "blue": "Azul",
+  "green": "Verde",
+  "pale_green": "Verde-pálida",
+  "bright_green": "Verde-viva",
+  "dark_green": "Verde-escura",
+  "zombie": "Zumbi",
+  "zombie_green": "Zumbi verde",
+  "fur_white": "Pelo branco",
+  "fur_gold": "Pelo dourado",
+  "fur_tan": "Pelo bege",
+  "fur_copper": "Pelo acobreado",
+  "fur_brown": "Pelo marrom",
+  "fur_grey": "Pelo cinza",
+  "fur_black": "Pelo preto"
+ },
+ "olhos": {
+  "blue": "Azuis",
+  "green": "Verdes",
+  "purple": "Roxos",
+  "red": "Vermelhos",
+  "orange": "Laranja",
+  "yellow": "Amarelos",
+  "brown": "Castanhos",
+  "gray": "Cinza"
+ },
+ "cores_do_cabelo": {
+  "orange": "Laranja",
+  "ash": "Cinza",
+  "platinum": "Platinado",
+  "white": "Branco",
+  "gray": "Grisalho",
+  "blonde": "Loiro",
+  "sandy": "Areia",
+  "strawberry": "Morango",
+  "gold": "Dourado",
+  "ginger": "Acobreado",
+  "carrot": "Cenoura",
+  "redhead": "Ruivo",
+  "red": "Vermelho",
+  "light_brown": "Castanho-claro",
+  "chestnut": "Castanho",
+  "dark_brown": "Castanho-escuro",
+  "dark_gray": "Cinza-escuro",
+  "black": "Preto",
+  "raven": "Preto-azulado",
+  "rose": "Rosa",
+  "pink": "Pink",
+  "purple": "Roxo",
+  "violet": "Violeta",
+  "navy": "Azul-marinho",
+  "blue": "Azul",
+  "green": "Verde"
+ },
+ "cabelos": [
+  {
+   "id": "lpc:hair_bangs",
+   "nome": "Franja"
+  },
+  {
+   "id": "lpc:hair_bangsshort",
+   "nome": "Franja curta"
+  },
+  {
+   "id": "lpc:hair_bedhead",
+   "nome": "Desgrenhado"
+  },
+  {
+   "id": "lpc:hair_cowlick",
+   "nome": "Redemoinho"
+  },
+  {
+   "id": "lpc:hair_cowlick_tall",
+   "nome": "Redemoinho alto"
+  },
+  {
+   "id": "lpc:hair_curtains",
+   "nome": "Cortina"
+  },
+  {
+   "id": "lpc:hair_idol",
+   "nome": "Ídolo"
+  },
+  {
+   "id": "lpc:hair_messy1",
+   "nome": "Bagunçado 1"
+  },
+  {
+   "id": "lpc:hair_messy2",
+   "nome": "Bagunçado 2"
+  },
+  {
+   "id": "lpc:hair_messy3",
+   "nome": "Bagunçado 3"
+  },
+  {
+   "id": "lpc:hair_mop",
+   "nome": "Cuia"
+  },
+  {
+   "id": "lpc:hair_page",
+   "nome": "Pajem"
+  },
+  {
+   "id": "lpc:hair_page2",
+   "nome": "Pajem 2"
+  },
+  {
+   "id": "lpc:hair_parted",
+   "nome": "Repartido"
+  },
+  {
+   "id": "lpc:hair_parted2",
+   "nome": "Repartido 2"
+  },
+  {
+   "id": "lpc:hair_parted3",
+   "nome": "Repartido 3"
+  },
+  {
+   "id": "lpc:hair_pixie",
+   "nome": "Pixie"
+  },
+  {
+   "id": "lpc:hair_plain",
+   "nome": "Liso"
+  },
+  {
+   "id": "lpc:hair_parted_side_bangs",
+   "nome": "Franja de lado"
+  },
+  {
+   "id": "lpc:hair_parted_side_bangs2",
+   "nome": "Franja de lado 2"
+  },
+  {
+   "id": "lpc:hair_swoop_side",
+   "nome": "Topete de lado"
+  },
+  {
+   "id": "lpc:hair_single",
+   "nome": "Mecha"
+  },
+  {
+   "id": "lpc:hair_swoop",
+   "nome": "Topete"
+  },
+  {
+   "id": "lpc:hair_unkempt",
+   "nome": "Despenteado"
+  },
+  {
+   "id": "lpc:hair_bangslong",
+   "nome": "Longo com franja"
+  },
+  {
+   "id": "lpc:hair_bangslong2",
+   "nome": "Longo com franja 2"
+  },
+  {
+   "id": "lpc:hair_curtains_long",
+   "nome": "Cortina longo"
+  },
+  {
+   "id": "lpc:hair_long",
+   "nome": "Longo"
+  },
+  {
+   "id": "lpc:hair_long_center_part",
+   "nome": "Longo repartido ao meio"
+  },
+  {
+   "id": "lpc:hair_long_messy",
+   "nome": "Longo bagunçado"
+  },
+  {
+   "id": "lpc:hair_long_messy2",
+   "nome": "Longo bagunçado 2"
+  },
+  {
+   "id": "lpc:hair_long_straight",
+   "nome": "Longo liso"
+  },
+  {
+   "id": "lpc:hair_loose",
+   "nome": "Solto"
+  },
+  {
+   "id": "lpc:hair_wavy",
+   "nome": "Ondulado"
+  },
+  {
+   "id": "lpc:hair_long_band",
+   "nome": "Muito longo com faixa"
+  },
+  {
+   "id": "lpc:hair_princess",
+   "nome": "Princesa"
+  },
+  {
+   "id": "lpc:hair_sara",
+   "nome": "Sara"
+  },
+  {
+   "id": "lpc:hair_xlong",
+   "nome": "Muito longo"
+  },
+  {
+   "id": "lpc:hair_xlong_wavy",
+   "nome": "Muito longo ondulado"
+  },
+  {
+   "id": "lpc:hair_curly_long",
+   "nome": "Cacheado longo"
+  },
+  {
+   "id": "lpc:hair_curly_short",
+   "nome": "Cacheado curto"
+  },
+  {
+   "id": "lpc:hair_curly_short2",
+   "nome": "Cacheado curto 2"
+  },
+  {
+   "id": "lpc:hair_jewfro",
+   "nome": "Crespo curto"
+  },
+  {
+   "id": "lpc:hair_curls_large",
+   "nome": "Cachos grandes"
+  },
+  {
+   "id": "lpc:hair_curls_large_xlong",
+   "nome": "Cachos grandes longos"
+  },
+  {
+   "id": "lpc:hair_afro",
+   "nome": "Black power"
+  },
+  {
+   "id": "lpc:hair_cornrows",
+   "nome": "Trancinhas rentes"
+  },
+  {
+   "id": "lpc:hair_dreadlocks_long",
+   "nome": "Dreads longos"
+  },
+  {
+   "id": "lpc:hair_dreadlocks_short",
+   "nome": "Dreads curtos"
+  },
+  {
+   "id": "lpc:hair_flat_top_fade",
+   "nome": "Flat top degradê"
+  },
+  {
+   "id": "lpc:hair_flat_top_straight",
+   "nome": "Flat top"
+  },
+  {
+   "id": "lpc:hair_natural",
+   "nome": "Natural"
+  },
+  {
+   "id": "lpc:hair_twists_fade",
+   "nome": "Twists degradê"
+  },
+  {
+   "id": "lpc:hair_twists_straight",
+   "nome": "Twists"
+  },
+  {
+   "id": "lpc:hair_bangs_bun",
+   "nome": "Coque com franja"
+  },
+  {
+   "id": "lpc:hair_braid",
+   "nome": "Trança"
+  },
+  {
+   "id": "lpc:hair_braid2",
+   "nome": "Trança 2"
+  },
+  {
+   "id": "lpc:hair_half_up",
+   "nome": "Meio preso"
+  },
+  {
+   "id": "lpc:hair_high_ponytail",
+   "nome": "Rabo alto"
+  },
+  {
+   "id": "lpc:hair_long_tied",
+   "nome": "Longo amarrado"
+  },
+  {
+   "id": "lpc:hair_topknot_long",
+   "nome": "Coque alto longo"
+  },
+  {
+   "id": "lpc:hair_topknot_long2",
+   "nome": "Coque alto longo 2"
+  },
+  {
+   "id": "lpc:hair_ponytail",
+   "nome": "Rabo de cavalo"
+  },
+  {
+   "id": "lpc:hair_ponytail2",
+   "nome": "Rabo de cavalo 2"
+  },
+  {
+   "id": "lpc:hair_relm_ponytail",
+   "nome": "Rabo de cavalo baixo"
+  },
+  {
+   "id": "lpc:hair_relm_xlong",
+   "nome": "Muito longo preso"
+  },
+  {
+   "id": "lpc:hair_topknot_short",
+   "nome": "Coque alto curto"
+  },
+  {
+   "id": "lpc:hair_topknot_short2",
+   "nome": "Coque alto curto 2"
+  },
+  {
+   "id": "lpc:hair_shoulderl",
+   "nome": "No ombro (esquerdo)"
+  },
+  {
+   "id": "lpc:hair_shoulderr",
+   "nome": "No ombro (direito)"
+  },
+  {
+   "id": "lpc:hair_bunches",
+   "nome": "Maria-chiquinha"
+  },
+  {
+   "id": "lpc:hair_pigtails",
+   "nome": "Marias-chiquinhas"
+  },
+  {
+   "id": "lpc:hair_pigtails_bangs",
+   "nome": "Marias-chiquinhas com franja"
+  },
+  {
+   "id": "lpc:hair_halfmessy",
+   "nome": "Meio bagunçado"
+  },
+  {
+   "id": "lpc:hair_spiked",
+   "nome": "Espetado"
+  },
+  {
+   "id": "lpc:hair_spiked_beehive",
+   "nome": "Colmeia"
+  },
+  {
+   "id": "lpc:hair_spiked_liberty",
+   "nome": "Liberdade"
+  },
+  {
+   "id": "lpc:hair_spiked_liberty2",
+   "nome": "Liberdade 2"
+  },
+  {
+   "id": "lpc:hair_spiked_porcupine",
+   "nome": "Porco-espinho"
+  },
+  {
+   "id": "lpc:hair_spiked2",
+   "nome": "Espetado 2"
+  },
+  {
+   "id": "lpc:hair_bob",
+   "nome": "Chanel"
+  },
+  {
+   "id": "lpc:hair_bob_side_part",
+   "nome": "Chanel de lado"
+  },
+  {
+   "id": "lpc:hair_lob",
+   "nome": "Chanel longo"
+  },
+  {
+   "id": "lpc:hair_relm_short",
+   "nome": "Curto arredondado"
+  },
+  {
+   "id": "lpc:hair_balding",
+   "nome": "Calvície"
+  },
+  {
+   "id": "lpc:hair_buzzcut",
+   "nome": "Raspado"
+  },
+  {
+   "id": "lpc:hair_high_and_tight",
+   "nome": "Militar"
+  },
+  {
+   "id": "lpc:hair_longhawk",
+   "nome": "Moicano longo"
+  },
+  {
+   "id": "lpc:hair_shorthawk",
+   "nome": "Moicano"
+  }
+ ],
+ "barbas": [
+  {
+   "id": "lpc:beards_5oclock_shadow",
+   "nome": "Barba por fazer"
+  },
+  {
+   "id": "lpc:beards_beard",
+   "nome": "Barba"
+  },
+  {
+   "id": "lpc:beards_trimmed",
+   "nome": "Barba aparada"
+  },
+  {
+   "id": "lpc:beards_medium",
+   "nome": "Barba média"
+  },
+  {
+   "id": "lpc:beards_winter",
+   "nome": "Barba cheia"
+  },
+  {
+   "id": "lpc:beards_mustache",
+   "nome": "Bigode"
+  },
+  {
+   "id": "lpc:beards_bigstache",
+   "nome": "Bigodão"
+  },
+  {
+   "id": "lpc:beards_chevron",
+   "nome": "Bigode chevron"
+  },
+  {
+   "id": "lpc:beards_french",
+   "nome": "Bigode francês"
+  },
+  {
+   "id": "lpc:beards_handlebar",
+   "nome": "Bigode guidão"
+  },
+  {
+   "id": "lpc:beards_horseshoe",
+   "nome": "Bigode ferradura"
+  },
+  {
+   "id": "lpc:beards_lampshade",
+   "nome": "Bigode cheio"
+  },
+  {
+   "id": "lpc:beards_walrus",
+   "nome": "Bigode de morsa"
+  }
+ ],
+ "sobrancelhas": [
+  {
+   "id": "lpc:eyebrows_thick",
+   "nome": "Grossas"
+  },
+  {
+   "id": "lpc:eyebrows_thin",
+   "nome": "Finas"
+  }
+ ],
+ "expressoes": [
+  {
+   "id": "lpc:face_neutral",
+   "nome": "Neutra"
+  },
+  {
+   "id": "lpc:face_happy",
+   "nome": "Feliz"
+  },
+  {
+   "id": "lpc:face_happy2",
+   "nome": "Sorridente"
+  },
+  {
+   "id": "lpc:face_angry",
+   "nome": "Brava"
+  },
+  {
+   "id": "lpc:face_angry2",
+   "nome": "Furiosa"
+  },
+  {
+   "id": "lpc:face_sad",
+   "nome": "Triste"
+  },
+  {
+   "id": "lpc:face_sad2",
+   "nome": "Abatida"
+  },
+  {
+   "id": "lpc:face_tears",
+   "nome": "Chorando"
+  },
+  {
+   "id": "lpc:face_shock",
+   "nome": "Espantada"
+  },
+  {
+   "id": "lpc:face_blush",
+   "nome": "Corada"
+  },
+  {
+   "id": "lpc:face_shame",
+   "nome": "Envergonhada"
+  },
+  {
+   "id": "lpc:face_closing",
+   "nome": "Sonolenta"
+  },
+  {
+   "id": "lpc:face_closed",
+   "nome": "Olhos fechados"
+  },
+  {
+   "id": "lpc:face_eyeroll",
+   "nome": "Revirando os olhos"
+  },
+  {
+   "id": "lpc:face_look_l",
+   "nome": "Olhando de lado"
+  },
+  {
+   "id": "lpc:face_look_r",
+   "nome": "Olhando de lado (outro)"
+  }
+ ],
+ "modelos_de_monstro": [
+  "acolyte",
+  "animated-armor",
+  "ape",
+  "archmage",
+  "assassin",
+  "azer",
+  "baboon",
+  "balor",
+  "bandit",
+  "bandit-captain",
+  "barbed-devil",
+  "bat",
+  "bearded-devil",
+  "berserker",
+  "black-bear",
+  "boar",
+  "bone-devil",
+  "bugbear",
+  "camel",
+  "cat",
+  "centaur",
+  "chain-devil",
+  "clay-golem",
+  "cloud-giant",
+  "commoner",
+  "constrictor-snake",
+  "crab",
+  "crocodile",
+  "cult-fanatic",
+  "cultist",
+  "death-dog",
+  "deer",
+  "deva",
+  "dire-wolf",
+  "djinni",
+  "donkey",
+  "doppelganger",
+  "dretch",
+  "druid",
+  "dryad",
+  "duergar",
+  "eagle",
+  "efreeti",
+  "erinyes",
+  "ettin",
+  "fire-giant",
+  "flesh-golem",
+  "flying-snake",
+  "frog",
+  "frost-giant",
+  "gargoyle",
+  "gelatinous-cube",
+  "ghast",
+  "ghost",
+  "ghoul",
+  "giant-centipede",
+  "giant-fire-beetle",
+  "giant-hyena",
+  "giant-wasp",
+  "gladiator",
+  "gnoll",
+  "goat",
+  "goblin",
+  "gray-ooze",
+  "grimlock",
+  "guard",
+  "half-red-dragon-veteran",
+  "harpy",
+  "hill-giant",
+  "hobgoblin",
+  "homunculus",
+  "horned-devil",
+  "hunter-shark",
+  "hyena",
+  "imp",
+  "iron-golem",
+  "jackal",
+  "killer-whale",
+  "knight",
+  "kobold",
+  "lich",
+  "lion",
+  "lizard",
+  "lizardfolk",
+  "mage",
+  "magmin",
+  "mammoth",
+  "mastiff",
+  "medusa",
+  "merfolk",
+  "minotaur",
+  "minotaur-skeleton",
+  "mule",
+  "nalfeshnee",
+  "noble",
+  "ogre",
+  "ogre-zombie",
+  "oni",
+  "orc",
+  "owl",
+  "panther",
+  "phase-spider",
+  "pit-fiend",
+  "planetar",
+  "poisonous-snake",
+  "priest",
+  "pseudodragon",
+  "purple-worm",
+  "quasit",
+  "quipper",
+  "rakshasa",
+  "rat",
+  "raven",
+  "riding-horse",
+  "saber-toothed-tiger",
+  "sahuagin",
+  "satyr",
+  "scorpion",
+  "scout",
+  "shadow",
+  "shield-guardian",
+  "shrieker",
+  "skeleton",
+  "solar",
+  "specter",
+  "spider",
+  "sprite",
+  "spy",
+  "stone-giant",
+  "stone-golem",
+  "storm-giant",
+  "succubus-incubus",
+  "swarm-of-beetles",
+  "swarm-of-rats",
+  "swarm-of-wasps",
+  "thug",
+  "tiger",
+  "tribal-warrior",
+  "troll",
+  "vampire",
+  "vampire-spawn",
+  "veteran",
+  "vrock",
+  "vulture",
+  "werebear",
+  "wereboar",
+  "wererat",
+  "weretiger",
+  "werewolf",
+  "wight",
+  "winter-wolf",
+  "wolf",
+  "worg",
+  "wraith",
+  "wyvern",
+  "zombie"
+ ]
+}

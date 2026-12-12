@@ -15,7 +15,8 @@ RSpec.describe 'subclass domain spells config' do
   it 'keeps War Domain level 1 spells aligned with PHB' do
     spells = always_prepared_for('dominio-da-guerra')[1]
 
-    expect(spells).to contain_exactly('auxílio divino', 'escudo da fé')
+    # Favor Divino (Divine Favor) — o slug resolve no catálogo; dnd_translations o chama "Auxílio Divino"
+    expect(spells).to contain_exactly('divine-favor', 'escudo da fé')
     expect(spells).not_to include('destruição divina')
   end
 
@@ -48,7 +49,7 @@ RSpec.describe 'subclass domain spells config' do
         3 => %w[detect-thoughts suggestion],
         5 => %w[tongues fear],
         7 => %w[confusion dominate-beast],
-        9 => %w[rarys-telepathic-bond modify-memory]
+        9 => %w[telepathic-bond modify-memory]
       },
       'dominio-terra' => {
         1 => %w[longstrider shield-of-faith],
@@ -108,13 +109,13 @@ RSpec.describe 'subclass domain spells config' do
       },
       'dominio-da-trapaca' => {
         1 => ['enfeitiçar pessoa', 'disfarçar-se'],
-        3 => ['imagem espelhada', 'passo sem pegadas'],
+        3 => %w[mirror-image pass-without-trace],
         5 => ['piscar', 'dissipar magia'],
         7 => ['porta dimensional', 'metamorfose'],
         9 => ['dominar pessoa', 'modificar memória']
       },
       'dominio-da-guerra' => {
-        1 => ['auxílio divino', 'escudo da fé'],
+        1 => ['divine-favor', 'escudo da fé'],
         3 => ['arma mágica', 'arma espiritual'],
         5 => ['manto do cruzado', 'espíritos guardiões'],
         7 => ['movimentação livre', 'pele de pedra'],

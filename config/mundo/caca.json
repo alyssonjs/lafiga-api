@@ -1,0 +1,307 @@
+{
+  "_sobre": "A CAÇA (L1.15b; caca-minima.md; doc 52 §2–§3.1). O bicho mora no bloco; a fuga, o combate, o espólio e a volta são do servidor. Células do mapa; tempos de volta em minutos de jogo; janela de ataque em segundos reais. Só espécies com semeia true entram no anel determinístico da entrada; as outras vivem no TERRITÓRIO (doc 52 C1): uma grade de lado round(60/√densidade) células, um candidato sorteado por quadrado (fauna:<espécie>:c/:l), aceito se a zona dele estiver em territorio.zonas. A população (quantos, acordado, deitado, hibernando, o humor e o corpo) é função pura de (semente, território, dia do ano, hora): populacaoDaFauna.ts = populacao_da_fauna.rb, conferidas pelo caca_casos.json. srd = o slug do monstro no SRD 5.2.1 (null = CASA). Tudo da estação é CASA (o livro não tem população por estação).",
+  "versao": 5,
+  "patrulheiro": {
+    "_sobre": "O PATRULHEIRO na caça (doc 52 C5; LJ ~7296–7345): o Explorador Natural (o bônus de proficiência dobrado nos testes de Sobrevivência/Percepção no terreno favorito, alerta ao rastrear e dobro no forrageio, a leitura do rastro), o Inimigo Favorito (vantagem em SAB para rastrear as bestas) e as 5 magias da caça (as conhecidas; a CD é 8 + PB + mod SAB; Patrulheiro não conjura ritual: toda magia gasta espaço). `terrenos` liga o terreno do livro às zonas do mapa (pântano, subterrâneo, costa, ártico e deserto não têm zona no vale hoje). Todas as espécies abaixo são bestas. `falar.raio_cel` e a duração do Marca em espaço alto são CASA.",
+    "terrenos": { "floresta": ["mata", "mataFechada"], "montanha": ["serra", "morro"], "pradaria": ["planicie", "aberto", "pasto", "cultivavel"] },
+    "inimigo_das_especies": "bestas",
+    "magias": {
+      "marca":     { "spell_id": 163, "circulo": 1, "alcance_cel": 18, "dura_min": 60, "concentracao": true, "dura_min_por_circulo": { "3": 480, "4": 480, "5": 1440 } },
+      "passos":    { "spell_id": 214, "circulo": 2, "raio_cel": 6, "dura_min": 60, "concentracao": true, "furtividade": 10 },
+      "amizade":   { "spell_id": 6,   "circulo": 1, "alcance_cel": 6, "dura_min": 1440 },
+      "falar":     { "spell_id": 272, "circulo": 1, "alcance_cel": 6, "dura_min": 10, "raio_cel": 60 },
+      "localizar": { "spell_id": 182, "circulo": 2, "raio_cel": 5280 }
+    }
+  },
+  "abate": {
+    "_sobre": "O ABATE (doc 52 §0.1, C4): carnear, esfolar, tirar o veneno e o troféu da carcaça (`abate` por espécie: porte, carne em porções, pele, troféus, banha, veneno). Minutos de jogo por porte (carnear + esfolar, meio a meio); o veneno é 1d6 min; o troféu, 0. Tudo CASA (o SRD não tem rendimento de carcaça).",
+    "minutos_por_porte": { "miudo": 5, "pequeno": 15, "medio": 60, "grande": 120 },
+    "veneno_minutos": "1d6",
+    "carnear": { "atributo": "wis", "pericia": "survival", "cd": 10 },
+    "esfolar": { "ferramenta": "Ferramentas de curtidor", "atributo": "dex", "cd": 12, "pericia": "survival", "sem_ferramenta": "desvantagem", "margem_bom": 5, "margem_nada": 5 },
+    "veneno": { "ferramenta": "Kit de envenenador", "atributo": "int", "pericia": "nature", "cd": 20, "margem_mordida": 5, "mordida": { "dano": "2d4", "salva": "con", "cd": 10, "srd": "poisonous-snake" }, "rende": { "glandula-de-veneno": 1 } }
+  },
+  "estacao_no_corpo": {
+    "_sobre": "O fator da estação sobre a `carne` e a `banha` da carcaça (arredonda; mínimo 1 se a base é 1 ou mais). CASA.",
+    "padrao": { "primavera": 0.85, "verao": 1, "outono": 1.15, "inverno": 0.8 },
+    "urso-negro": { "primavera": 0.7, "verao": 1, "outono": 1.3, "inverno": 0.8 },
+    "urso-pardo": { "primavera": 0.7, "verao": 1, "outono": 1.3, "inverno": 0.8 }
+  },
+  "armadilha": {
+    "_sobre": "A ARMADILHA DE CAÇA (doc 52 §0.1 linha 'Armadilha de caça' e §6; SRD 5.2.1 p. 97-98). SRD: salvaguarda de DES CD 13, 1d4 perfurante e preso; escapar por FOR (Atletismo) CD 13, cada falha 1 perfurante. CASA: as espécies que caem (coelho, raposa, rato; doc 52 §6), o intervalo de 60 min de jogo entre passos, a chance de 1 em 6 por passo de um bicho elegível passar, e a ficha `armadilha` (des/for) de cada espécie (o SRD não tem coelho nem raposa; o rato do SRD tem DES 11 e FOR 2). A salvaguarda sem falha não dispara a peça (o SRD não diz).",
+    "especies": ["coelho", "raposa", "rato"],
+    "intervalo_min": 60,
+    "passa_em": 6,
+    "salva": { "atributo": "des", "cd": 13 },
+    "dano": "1d4",
+    "escapar": { "atributo": "for", "pericia": "athletics", "cd": 13, "dano_por_falha": 1 }
+  },
+  "janela_ataque_s": 1.5,
+  "horas": {
+    "diurno": [[7, 18]],
+    "crepuscular": [[5, 8], [17, 21]],
+    "noturno": [[19, 24], [0, 5]]
+  },
+  "repovoa_por_estacao": {
+    "primavera": 0.5,
+    "verao": 1,
+    "outono": 1.5,
+    "inverno": null
+  },
+  "rastro": {
+    "horas": 96,
+    "raio_ativo": 6, "raio_passivo": 2, "raio_faro": 10,
+    "chao": { "areia": "mole", "lavrada": "mole", "agua_rasa": "mole",
+              "grama": "comum", "terra": "comum", "rocha_com_grama": "comum",
+              "rocha": "duro", "calcada": "duro" },
+    "cd": { "mole": 10, "comum": 15, "duro": 20 },
+    "por_dia": 5, "sangue": -5, "chuva": 5, "folha_seca": 2, "noite_sem_luz": 5, "some_acima": 30,
+    "folha_seca_zonas": ["mata", "mataFechada"], "folha_seca_estacao": "outono",
+    "faro_cd": 15, "faro_cd_forte": 12, "faro_fortes": ["javali", "urso-negro", "urso-pardo", "raposa"],
+    "espera_falha_min": 10, "longe_da_falha_cel": 6, "minutos_do_teste": 1
+  },
+  "anel": {
+    "cervo": {
+      "quantos": 2,
+      "de_cel": 25,
+      "ate_cel": 60
+    },
+    "coelho": {
+      "armadilha": {"des": 15, "for": 3},
+      "quantos": 3,
+      "de_cel": 10,
+      "ate_cel": 30
+    }
+  },
+  "especies": {
+    "cervo": {
+      "abate": {"porte": "medio", "carne": 12, "pele": {"couro-cru": 2}, "trofeus": {"galhada": 1}},
+      "srd": "deer",
+      "ca": 13,
+      "pv": 4,
+      "percepcao_passiva": 12,
+      "temperamento": "passivo",
+      "atividade": "crepuscular",
+      "bando": { "min": 3, "max": 5 },
+      "territorio": { "raio_cel": 30, "zonas": ["mata"] },
+      "densidade": 1,
+      "alerta_cel": 6,
+      "fuga_cel": 8,
+      "estacao": {
+        "primavera": { "filhotes": [1, 2], "temperamento": "neutro" },
+        "outono": { "alerta_mais": -2, "carne": 1.1 },
+        "inverno": { "carne": 0.75 }
+      },
+      "sons": ["fauna.cervo.bramido"] ,
+      "repovoa_min": 2880,
+      "semeia": true
+    },
+    "coelho": {
+      "abate": {"porte": "miudo", "carne": 1, "pele": {"pele-pequena": 1}},
+      "srd": null,
+      "ca": 13,
+      "pv": 1,
+      "percepcao_passiva": 10,
+      "temperamento": "passivo",
+      "atividade": "crepuscular",
+      "bando": { "min": 1, "max": 3 },
+      "territorio": { "raio_cel": 8, "zonas": ["planicie", "aberto", "pasto"] },
+      "densidade": 1,
+      "alerta_cel": 3,
+      "fuga_cel": 6,
+      "estacao": {
+        "primavera": { "fator": 2 },
+        "inverno": { "fator": 0.5 }
+      },
+      "sons": [] ,
+      "repovoa_min": 1440,
+      "semeia": true
+    },
+    "raposa": {
+      "armadilha": {"des": 15, "for": 8},
+      "abate": {"porte": "pequeno", "carne": 1, "pele": {"pele-de-raposa": 1}},
+      "srd": null,
+      "ca": 12,
+      "pv": 3,
+      "percepcao_passiva": 13,
+      "temperamento": "passivo",
+      "atividade": "noturno",
+      "bando": { "min": 1, "max": 1 },
+      "territorio": { "raio_cel": 15, "zonas": ["mata", "planicie", "aberto"] },
+      "densidade": 1,
+      "alerta_cel": 5,
+      "fuga_cel": 8,
+      "estacao": {
+        "primavera": { "filhotes": [1, 3] },
+        "inverno": { "tambem_de_dia": true }
+      },
+      "sons": ["fauna.raposa.grito"],
+      "repovoa_min": 2880,
+      "semeia": false
+    },
+    "rato": {
+      "armadilha": {"des": 11, "for": 2},
+      "abate": {"porte": "miudo", "carne": 0},
+      "srd": "rat",
+      "ca": 10,
+      "pv": 1,
+      "percepcao_passiva": 10,
+      "temperamento": "passivo",
+      "atividade": "noturno",
+      "bando": { "min": 3, "max": 6 },
+      "territorio": { "raio_cel": 6, "zonas": ["cultivavel", "pasto"] },
+      "densidade": 2,
+      "alerta_cel": 2,
+      "fuga_cel": 4,
+      "estacao": {},
+      "sons": [],
+      "repovoa_min": 1440,
+      "semeia": false
+    },
+    "javali": {
+      "abate": {"porte": "medio", "carne": 14, "pele": {"couro-grosso": 1}, "trofeus": {"presa-de-javali": 2}, "banha": 1},
+      "srd": "boar",
+      "ca": 11,
+      "pv": 11,
+      "percepcao_passiva": 9,
+      "temperamento": "neutro",
+      "atividade": "crepuscular",
+      "bando": { "min": 3, "max": 6 },
+      "territorio": { "raio_cel": 20, "zonas": ["mataFechada"] },
+      "densidade": 0.5625,
+      "alerta_cel": 5,
+      "fuga_cel": 8,
+      "estacao": {
+        "primavera": { "filhotes": [2, 4], "alerta_mais": 2 },
+        "outono": { "carne": 1.15, "banha": 2 },
+        "inverno": { "carne": 0.85 }
+      },
+      "sons": ["fauna.javali.fucar"],
+      "repovoa_min": 2880,
+      "semeia": false
+    },
+    "urso-negro": {
+      "abate": {"porte": "grande", "carne": 20, "pele": {"pele-de-urso": 1}, "trofeus": {"garra-de-urso": 4}, "banha": 2},
+      "srd": "black-bear",
+      "ca": 11,
+      "pv": 19,
+      "percepcao_passiva": 13,
+      "temperamento": "neutro",
+      "atividade": "diurno",
+      "bando": { "min": 1, "max": 1 },
+      "territorio": { "raio_cel": 40, "zonas": ["mata", "mataFechada"] },
+      "densidade": 0.16,
+      "alerta_cel": 6,
+      "fuga_cel": 8,
+      "estacao": {
+        "primavera": { "acorda": [10, 20], "carne": 0.7, "banha": 0 },
+        "outono": { "carne": 1.2, "banha": 2 },
+        "inverno": { "hiberna": true }
+      },
+      "sons": ["fauna.urso.ronco"],
+      "repovoa_min": 5760,
+      "semeia": false
+    },
+    "urso-pardo": {
+      "abate": {"porte": "grande", "carne": 40, "pele": {"pele-de-urso-grande": 1}, "trofeus": {"garra-de-urso": 4}, "banha": 4},
+      "srd": "brown-bear",
+      "ca": 11,
+      "pv": 34,
+      "percepcao_passiva": 13,
+      "temperamento": "neutro",
+      "atividade": "diurno",
+      "bando": { "min": 1, "max": 1 },
+      "territorio": { "raio_cel": 60, "zonas": ["mataFechada"] },
+      "densidade": 0.0625,
+      "alerta_cel": 8,
+      "fuga_cel": 8,
+      "estacao": {
+        "primavera": { "acorda": [10, 20], "carne": 0.7, "banha": 0 },
+        "outono": { "carne": 1.2, "banha": 2 },
+        "inverno": { "hiberna": true }
+      },
+      "sons": ["fauna.urso.ronco"],
+      "repovoa_min": 8640,
+      "semeia": false
+    },
+    "cobra": {
+      "abate": {"porte": "miudo", "carne": 0.5, "pele": {"pele-de-cobra": 1}, "veneno": true},
+      "srd": "poisonous-snake",
+      "ca": 13,
+      "pv": 2,
+      "percepcao_passiva": 10,
+      "temperamento": "neutro",
+      "atividade": "diurno",
+      "bando": { "min": 1, "max": 1 },
+      "territorio": { "raio_cel": 5, "zonas": ["serra", "morro"] },
+      "densidade": 2,
+      "alerta_cel": 2,
+      "fuga_cel": 3,
+      "estacao": {
+        "primavera": { "sai": 20 },
+        "outono": { "recolhe": 60 },
+        "inverno": { "hiberna": true }
+      },
+      "sons": [],
+      "repovoa_min": 2880,
+      "semeia": false
+    },
+    "abelhas": {
+      "srd": "swarm-of-insects",
+      "ca": 12,
+      "pv": 22,
+      "percepcao_passiva": 8,
+      "temperamento": "neutro",
+      "atividade": "diurno",
+      "bando": { "min": 1, "max": 1 },
+      "territorio": { "raio_cel": 3, "zonas": ["mata"] },
+      "densidade": 0.5,
+      "alerta_cel": 3,
+      "fuga_cel": 0,
+      "estacao": {
+        "primavera": { "sai": 20 },
+        "outono": { "recolhe": 60 },
+        "inverno": { "hiberna": true }
+      },
+      "sons": ["fauna.abelhas.colmeia"],
+      "repovoa_min": 2880,
+      "semeia": false
+    },
+    "morcego": {
+      "srd": "bat",
+      "ca": 12,
+      "pv": 1,
+      "percepcao_passiva": 11,
+      "temperamento": "passivo",
+      "atividade": "noturno",
+      "bando": { "min": 5, "max": 20 },
+      "territorio": { "raio_cel": 20, "zonas": ["serra", "morro"] },
+      "densidade": 0.25,
+      "alerta_cel": 4,
+      "fuga_cel": 10,
+      "estacao": {
+        "inverno": { "hiberna": true }
+      },
+      "sons": [],
+      "repovoa_min": 2880,
+      "semeia": false
+    },
+    "lobo": {
+      "abate": {"porte": "medio", "carne": 4, "pele": {"pele-de-lobo": 1}, "trofeus": {"presa-de-lobo": 2}},
+      "srd": "wolf",
+      "ca": 13,
+      "pv": 11,
+      "percepcao_passiva": 13,
+      "temperamento": "agressivo",
+      "atividade": "noturno",
+      "mordida": { "ataque": 4, "dano": "2d4+2", "tipo": "perfurante" },
+      "passo_cel": 8,
+      "faro_cel": 30,
+      "fuga_pv_pct": 25,
+      "fuga_cel": 8,
+      "sons": ["fauna.lobo.uivo"] ,
+      "repovoa_min": 2880,
+      "semeia": false
+    }
+  }
+}

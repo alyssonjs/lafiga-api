@@ -12,7 +12,7 @@ RSpec.describe MapaBlocos::Grava do
   end
 
   def leva(*objetos_por_bloco)
-    objetos_por_bloco.map { |(bc, bl, objetos)| { bc: bc, bl: bl, terreno: { 'camadas' => {} }, objetos: objetos } }
+    objetos_por_bloco.map { |(bc, bl, objetos)| { bc: bc, bl: bl, terreno: MapaBloco.terreno_vazio(mapa, bc, bl), objetos: objetos } }
   end
 
   it 'cria os blocos na versão 1 e avisa cada um' do
@@ -50,13 +50,13 @@ RSpec.describe MapaBlocos::Grava do
   end
 
   it 'mudar só os objetos guarda o terreno que já estava' do
-    grama = Base64.strict_encode64("\xFF".b * 211)
-    described_class.call(mapa, bc: 0, bl: 0, terreno: { 'camadas' => { 'Grass' => grama } }, objetos: [])
+    terra = MapaBloco.terreno_vazio(mapa, 0, 0, chao: 1)
+    described_class.call(mapa, bc: 0, bl: 0, terreno: terra, objetos: [])
 
     described_class.call(mapa, bc: 0, bl: 0, objetos: [arvore(2, 2)])
 
     bloco = mapa.mapa_blocos.find_by!(bc: 0, bl: 0)
-    expect(bloco.terreno).to eq('camadas' => { 'Grass' => grama })
+    expect(bloco.terreno).to eq(terra)
     expect(bloco.versao).to eq(2)
   end
 

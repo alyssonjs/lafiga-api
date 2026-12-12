@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema.define(version: 2026_10_09_150000) do
+ActiveRecord::Schema.define(version: 2026_12_11_120000) do
 
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
@@ -44,6 +44,39 @@ ActiveRecord::Schema.define(version: 2026_10_09_150000) do
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
     t.index ["api_index"], name: "index_alignments_on_api_index", unique: true
+  end
+
+  create_table "assistente_configuracoes", force: :cascade do |t|
+    t.text "personalidade"
+    t.bigint "updated_by_id"
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+  end
+
+  create_table "assistente_mensagens", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "role", null: false
+    t.text "content", null: false
+    t.string "assinatura"
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["user_id", "id"], name: "index_assistente_mensagens_on_user_id_and_id"
+  end
+
+  create_table "assistente_usos", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "modelo", null: false
+    t.integer "input_tokens", default: 0, null: false
+    t.integer "output_tokens", default: 0, null: false
+    t.integer "cache_read_tokens", default: 0, null: false
+    t.integer "cache_creation_tokens", default: 0, null: false
+    t.string "stop_reason"
+    t.integer "tamanho_da_pergunta", default: 0, null: false
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.string "tipo", default: "chat", null: false
+    t.index ["user_id", "created_at"], name: "index_assistente_usos_on_user_id_and_created_at"
+    t.index ["user_id", "tipo", "created_at"], name: "index_assistente_usos_on_user_id_and_tipo_and_created_at"
   end
 
   create_table "backgrounds", force: :cascade do |t|
@@ -125,9 +158,12 @@ ActiveRecord::Schema.define(version: 2026_10_09_150000) do
     t.bigint "setor_id"
     t.integer "versao_do_gerador"
     t.integer "versao_dos_biomas"
+    t.bigint "servidor_id"
+    t.jsonb "recursos", default: {}, null: false
     t.index ["group_id", "updated_at"], name: "index_battle_maps_on_group_id_and_updated_at"
     t.index ["group_id"], name: "index_battle_maps_on_group_id"
     t.index ["public_listed"], name: "index_battle_maps_on_public_listed", where: "public_listed"
+    t.index ["servidor_id"], name: "index_battle_maps_on_servidor_id", unique: true
     t.index ["setor_id"], name: "index_battle_maps_on_setor_id"
     t.index ["user_id", "updated_at"], name: "index_battle_maps_on_user_id_and_updated_at"
     t.index ["user_id"], name: "index_battle_maps_on_user_id"
@@ -410,7 +446,10 @@ ActiveRecord::Schema.define(version: 2026_10_09_150000) do
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
     t.string "tool_api_index"
+    t.string "estacao"
+    t.integer "tempo_s"
     t.index ["craft"], name: "index_crafting_recipes_on_craft"
+    t.index ["estacao"], name: "index_crafting_recipes_on_estacao"
     t.index ["result_item_id"], name: "index_crafting_recipes_on_result_item_id", unique: true
   end
 
@@ -602,6 +641,7 @@ ActiveRecord::Schema.define(version: 2026_10_09_150000) do
     t.integer "versao", default: 1, null: false
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
+    t.integer "recursos_versao"
     t.index ["battle_map_id", "bc", "bl"], name: "index_mapa_blocos_on_battle_map_id_and_bc_and_bl", unique: true
   end
 
@@ -661,14 +701,16 @@ ActiveRecord::Schema.define(version: 2026_10_09_150000) do
   end
 
   create_table "mundos", force: :cascade do |t|
-    t.bigint "group_id", null: false
+    t.bigint "group_id"
     t.datetime "epoca_em", null: false
     t.bigint "minuto_na_epoca", default: 0, null: false
     t.integer "fator", default: 40, null: false
     t.datetime "pausado_desde"
     t.datetime "created_at", precision: 6, null: false
     t.datetime "updated_at", precision: 6, null: false
+    t.bigint "servidor_id"
     t.index ["group_id"], name: "index_mundos_on_group_id", unique: true
+    t.index ["servidor_id"], name: "index_mundos_on_servidor_id", unique: true
   end
 
   create_table "presencas", force: :cascade do |t|
@@ -846,6 +888,36 @@ ActiveRecord::Schema.define(version: 2026_10_09_150000) do
     t.index ["highlights"], name: "index_schedules_on_highlights", using: :gin
     t.index ["sandbox"], name: "index_schedules_on_sandbox_true", where: "(sandbox = true)"
     t.index ["status"], name: "index_schedules_on_status"
+  end
+
+  create_table "servidor_mapas", force: :cascade do |t|
+    t.bigint "servidor_id", null: false
+    t.jsonb "document", default: {}, null: false
+    t.integer "revision", default: 0, null: false
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["servidor_id"], name: "index_servidor_mapas_on_servidor_id", unique: true
+  end
+
+  create_table "servidor_participantes", force: :cascade do |t|
+    t.bigint "servidor_id", null: false
+    t.bigint "user_id", null: false
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["servidor_id", "user_id"], name: "index_servidor_participantes_on_servidor_id_and_user_id", unique: true
+    t.index ["servidor_id"], name: "index_servidor_participantes_on_servidor_id"
+    t.index ["user_id"], name: "index_servidor_participantes_on_user_id"
+  end
+
+  create_table "servidores", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "nome", null: false
+    t.string "codigo", null: false
+    t.bigint "semente", null: false
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["codigo"], name: "index_servidores_on_codigo", unique: true
+    t.index ["user_id"], name: "index_servidores_on_user_id"
   end
 
   create_table "session_feed_items", force: :cascade do |t|
@@ -1063,6 +1135,86 @@ ActiveRecord::Schema.define(version: 2026_10_09_150000) do
     t.index ["sub_race_id"], name: "index_sheets_on_sub_race_id"
   end
 
+  create_table "sobrevivente_equipados", force: :cascade do |t|
+    t.bigint "sobrevivente_id", null: false
+    t.bigint "item_id", null: false
+    t.string "casa", null: false
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.bigint "queima_ate"
+    t.index ["item_id"], name: "index_sobrevivente_equipados_on_item_id"
+    t.index ["sobrevivente_id", "casa"], name: "index_sobrevivente_equipados_on_sobrevivente_id_and_casa", unique: true
+    t.index ["sobrevivente_id"], name: "index_sobrevivente_equipados_on_sobrevivente_id"
+  end
+
+  create_table "sobrevivente_itens", force: :cascade do |t|
+    t.bigint "sobrevivente_id", null: false
+    t.bigint "item_id", null: false
+    t.integer "quantidade", default: 1, null: false
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.integer "resto_min"
+    t.jsonb "validades", default: [], null: false
+    t.index ["item_id"], name: "index_sobrevivente_itens_on_item_id"
+    t.index ["sobrevivente_id", "item_id"], name: "index_sobrevivente_itens_on_sobrevivente_id_and_item_id", unique: true
+    t.index ["sobrevivente_id"], name: "index_sobrevivente_itens_on_sobrevivente_id"
+  end
+
+  create_table "sobreviventes", force: :cascade do |t|
+    t.bigint "vila_id", null: false
+    t.bigint "user_id", null: false
+    t.string "nome", null: false
+    t.jsonb "aparencia", default: {}, null: false
+    t.string "raca", null: false
+    t.string "sub_raca"
+    t.jsonb "tracos", default: {}, null: false
+    t.jsonb "atributos", default: {}, null: false
+    t.jsonb "pericias", default: [], null: false
+    t.integer "proficiencia", default: 2, null: false
+    t.integer "pv", null: false
+    t.integer "pv_max", null: false
+    t.integer "dados_de_vida", default: 1, null: false
+    t.integer "exaustao", default: 0, null: false
+    t.integer "meios_dias_sem_comer", default: 0, null: false
+    t.integer "agua_ml_hoje", default: 0, null: false
+    t.integer "horas_vividas_sem_descanso", default: 0, null: false
+    t.integer "periodos_seguidos", default: 0, null: false
+    t.bigint "molhado_ate"
+    t.bigint "deitado_em"
+    t.bigint "caido_em"
+    t.bigint "morto_em"
+    t.integer "corpo_min_online", default: 0, null: false
+    t.boolean "come_da_pilha", default: false, null: false
+    t.datetime "protegido_ate"
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.integer "comida_g_hoje", default: 0, null: false
+    t.datetime "batimento_em"
+    t.integer "sucessos_contra_a_morte", default: 0, null: false
+    t.integer "falhas_contra_a_morte", default: 0, null: false
+    t.bigint "estabilizado_em"
+    t.jsonb "posicao"
+    t.jsonb "abrigo"
+    t.string "antecedente"
+    t.jsonb "tracos_pessoais", default: {}, null: false
+    t.jsonb "bonus_de_atributo", default: {}, null: false
+    t.jsonb "pericias_mais_tarde", default: [], null: false
+    t.jsonb "ferramentas", default: [], null: false
+    t.jsonb "tutorial", default: {}, null: false
+    t.jsonb "ultima_ausencia"
+    t.integer "manha_vista_dia"
+    t.string "classe"
+    t.jsonb "pericias_da_classe", default: [], null: false
+    t.string "estilo_de_luta"
+    t.boolean "folego_gasto", default: false, null: false
+    t.integer "folego_usos", default: 0, null: false
+    t.datetime "nome_mudado_em"
+    t.jsonb "fogueira_salva"
+    t.index ["user_id"], name: "index_sobreviventes_on_user_id"
+    t.index ["vila_id", "user_id"], name: "index_sobreviventes_on_vila_id_and_user_id", unique: true
+    t.index ["vila_id"], name: "index_sobreviventes_on_vila_id"
+  end
+
   create_table "spell_sources", force: :cascade do |t|
     t.string "source_type", null: false
     t.bigint "source_id", null: false
@@ -1193,6 +1345,46 @@ ActiveRecord::Schema.define(version: 2026_10_09_150000) do
     t.index ["token"], name: "index_validate_jwt_tokens_on_token"
   end
 
+  create_table "vila_participantes", force: :cascade do |t|
+    t.bigint "vila_id", null: false
+    t.bigint "user_id", null: false
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["user_id"], name: "index_vila_participantes_on_user_id"
+    t.index ["vila_id", "user_id"], name: "index_vila_participantes_on_vila_id_and_user_id", unique: true
+    t.index ["vila_id"], name: "index_vila_participantes_on_vila_id"
+  end
+
+  create_table "vila_telemetria", force: :cascade do |t|
+    t.bigint "vila_id", null: false
+    t.bigint "sobrevivente_id", null: false
+    t.string "evento", null: false
+    t.string "passo"
+    t.bigint "minuto", null: false
+    t.integer "t_real_s", null: false
+    t.integer "online", null: false
+    t.string "modo", null: false
+    t.jsonb "dados", default: {}, null: false
+    t.datetime "criado_em", null: false
+    t.index ["sobrevivente_id", "criado_em"], name: "index_vila_telemetria_on_sobrevivente_id_and_criado_em"
+    t.index ["sobrevivente_id"], name: "index_vila_telemetria_on_sobrevivente_id"
+    t.index ["vila_id", "evento"], name: "index_vila_telemetria_on_vila_id_and_evento"
+    t.index ["vila_id"], name: "index_vila_telemetria_on_vila_id"
+  end
+
+  create_table "vilas", force: :cascade do |t|
+    t.bigint "group_id"
+    t.string "nome", null: false
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.jsonb "clima", default: {}, null: false
+    t.integer "semente"
+    t.integer "dia_da_chegada"
+    t.bigint "servidor_id"
+    t.index ["group_id"], name: "index_vilas_on_group_id", unique: true
+    t.index ["servidor_id"], name: "index_vilas_on_servidor_id", unique: true
+  end
+
   create_table "weapons", force: :cascade do |t|
     t.string "api_index", null: false
     t.string "name", null: false
@@ -1234,8 +1426,23 @@ ActiveRecord::Schema.define(version: 2026_10_09_150000) do
     t.index ["slug"], name: "index_wiki_sections_on_slug", unique: true
   end
 
+  create_table "world_edits", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "seed", null: false
+    t.jsonb "document", default: {}, null: false
+    t.integer "revision", default: 0, null: false
+    t.datetime "created_at", precision: 6, null: false
+    t.datetime "updated_at", precision: 6, null: false
+    t.index ["user_id", "seed"], name: "index_world_edits_on_user_id_and_seed", unique: true
+    t.index ["user_id"], name: "index_world_edits_on_user_id"
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "assistente_configuracoes", "users", column: "updated_by_id"
+  add_foreign_key "assistente_mensagens", "users"
+  add_foreign_key "assistente_usos", "users"
   add_foreign_key "battle_maps", "groups"
+  add_foreign_key "battle_maps", "servidores"
   add_foreign_key "battle_maps", "setores"
   add_foreign_key "battle_maps", "users"
   add_foreign_key "bug_reports", "users"
@@ -1270,6 +1477,7 @@ ActiveRecord::Schema.define(version: 2026_10_09_150000) do
   add_foreign_key "messages", "users"
   add_foreign_key "mundo_agenda", "mundos"
   add_foreign_key "mundos", "groups"
+  add_foreign_key "mundos", "servidores"
   add_foreign_key "presencas", "battle_maps"
   add_foreign_key "presencas", "characters"
   add_foreign_key "presencas", "schedules"
@@ -1287,6 +1495,10 @@ ActiveRecord::Schema.define(version: 2026_10_09_150000) do
   add_foreign_key "schedules", "date_dimensions"
   add_foreign_key "schedules", "groups"
   add_foreign_key "schedules", "users", column: "created_by_user_id"
+  add_foreign_key "servidor_mapas", "servidores"
+  add_foreign_key "servidor_participantes", "servidores"
+  add_foreign_key "servidor_participantes", "users"
+  add_foreign_key "servidores", "users"
   add_foreign_key "session_feed_items", "schedules"
   add_foreign_key "session_logs", "schedules"
   add_foreign_key "setores", "campanhas"
@@ -1309,9 +1521,22 @@ ActiveRecord::Schema.define(version: 2026_10_09_150000) do
   add_foreign_key "sheets", "characters"
   add_foreign_key "sheets", "races"
   add_foreign_key "sheets", "sub_races"
+  add_foreign_key "sobrevivente_equipados", "items"
+  add_foreign_key "sobrevivente_equipados", "sobreviventes"
+  add_foreign_key "sobrevivente_itens", "items"
+  add_foreign_key "sobrevivente_itens", "sobreviventes"
+  add_foreign_key "sobreviventes", "users"
+  add_foreign_key "sobreviventes", "vilas"
   add_foreign_key "spell_sources", "spells"
   add_foreign_key "spellcastings", "class_levels"
   add_foreign_key "sub_klass_levels", "sub_klasses"
   add_foreign_key "sub_klasses", "klasses"
   add_foreign_key "sub_races", "races"
+  add_foreign_key "vila_participantes", "users"
+  add_foreign_key "vila_participantes", "vilas"
+  add_foreign_key "vila_telemetria", "sobreviventes"
+  add_foreign_key "vila_telemetria", "vilas"
+  add_foreign_key "vilas", "groups"
+  add_foreign_key "vilas", "servidores"
+  add_foreign_key "world_edits", "users"
 end

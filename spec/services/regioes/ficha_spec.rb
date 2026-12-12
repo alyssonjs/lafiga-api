@@ -50,7 +50,7 @@ RSpec.describe Regioes::Ficha do
 
     it 'o assentamento tem o tamanho do mapa (L1.2); os outros setores ainda não' do
       setores = argoba['campanha']['setores']
-      expect(setores.first['mapa']).to eq('colunas' => 200, 'linhas' => 200)
+      expect(setores.first['mapa']).to eq('colunas' => 1000, 'linhas' => 1000)
       expect(setores.drop(1).map { |s| s['mapa'] }).to all(be_nil)
     end
 
@@ -121,6 +121,17 @@ RSpec.describe Regioes::Ficha do
     it 'recusa mapa de setor fora do tamanho que o BattleMap aceita' do
       ficha = ficha_com { |f| f['campanha']['setores'][0]['mapa'] = { 'colunas' => 2000, 'linhas' => 200 } }
       expect(erro_de(ficha)).to include('assentamento: mapa fora de')
+    end
+
+    it 'a faixa térmica do bioma (L1.13): as 4 estações, cada uma com dia e noite do vocabulário' do
+      expect(argoba.dig('biomas', 'floresta', 'faixa_termica', 'inverno')).to eq('dia' => 'fria', 'noite' => 'gelada')
+      sem_estacao = ficha_com { |f| f['biomas']['floresta']['faixa_termica'].delete('verao') }
+      expect(erro_de(sem_estacao)).to include('faixa_termica em floresta precisa das 4 estações')
+      morna = ficha_com { |f| f['biomas']['floresta']['faixa_termica']['verao']['dia'] = 'morna' }
+      expect(erro_de(morna)).to include('faixa_termica floresta.verao: dia e noite')
+      sem_noite = ficha_com { |f| f['biomas']['floresta']['faixa_termica']['verao'].delete('noite') }
+      expect(erro_de(sem_noite)).to include('faixa_termica floresta.verao')
+      expect(erro_de(ficha_com { |f| f['biomas']['costa'].delete('faixa_termica') })).to be_nil
     end
 
     it 'recusa a ficha sem uma parte' do

@@ -27,6 +27,9 @@ class User < ApplicationRecord
     # um mestre (papel site-wide DM/Admin) cria o grupo via API, mesmo sem
     # personagem vinculado ainda.
     has_many :owned_groups, class_name: 'Group', foreign_key: :dm_user_id, dependent: :nullify
+    # os servidores do jogo de que a conta é dona (DD-138; vários desde 20/10) e os em que ela entrou pelo código
+    has_many :servidores, foreign_key: :user_id, dependent: :destroy, inverse_of: :dono
+    has_many :servidor_participantes, dependent: :destroy
     has_many :schedules, through: :groups
     has_many :sheets, through: :characters
     has_many :sheet_klasses, through: :sheets

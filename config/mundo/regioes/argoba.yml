@@ -32,6 +32,13 @@ biomas:
       outono: folhas
       inverno: frio
     clima: [chuva]
+    # a FAIXA TÉRMICA (DD-07, L1.13; `sobrevivencia.md` §6): a base por estação, de dia e de noite; o amanhecer e o
+    # anoitecer vão de uma à outra (`Sobreviventes::Termica.base`). ⚠️ A calibrar no playtest da primeira noite
+    faixa_termica:
+      primavera: { dia: amena, noite: fresca }
+      verao: { dia: amena, noite: amena }
+      outono: { dia: fresca, noite: fria }
+      inverno: { dia: fria, noite: gelada }
     coleta: [floresta]
     fauna:
       - open5e-deer              # ND 0
@@ -116,9 +123,11 @@ campanha:
       territorio: comum
       pressao_selvagem: 20
       influencia: 0
-      # o mapa do setor (L1.2): 200×200 células, o tamanho já medido no protótipo (`/dev/mapa-lpc?tamanho=200`). É o
-      # único setor com mapa na Fase 1; os outros ganham o seu quando abrirem.
-      mapa: { colunas: 200, linhas: 200 }
+      # o mapa do setor: 1000×1000 células (10/10, a mesa; a J3 do plano) — UM PEDAÇO da floresta de Argoba (a R12), com
+      # o assentamento, as 2 vilas NPC e a Floresta (o setor seguinte vive neste mesmo mapa). O desenho é o
+      # `desenhoDeArgoba.ts` do front; o gerador, o `geraMundo.ts` (v3). 1000 é o teto do `BattleMap::MAX_DIM`. É o único
+      # setor com mapa na Fase 1; os outros ganham o seu quando abrirem. A `Casca` não redimensiona um mapa que já existe.
+      mapa: { colunas: 1000, linhas: 1000 }
     - chave: floresta
       nome: Floresta e arredores
       tipo: selvagem

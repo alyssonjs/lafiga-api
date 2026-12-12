@@ -8,7 +8,8 @@ class Mundo
   # - **Uma transação por evento:** o handler, o "processado" e os eventos que ele marca entram juntos, ou nada entra.
   # - **Trava por mundo, sem esperar:** um só avanço por mundo de cada vez. Quem chega com o mundo travado não espera
   #   (`pg_try_advisory_xact_lock`): sai `ocupado`, e o outro segue. O evento também é lido com `SKIP LOCKED`.
-  # - **O minuto do evento é o agora do handler:** reprocessar dá o mesmo resultado (plano D11).
+  # - **O minuto do evento é o agora do handler:** reprocessar dá o mesmo resultado (plano D11). A hora real do
+  #   processamento vai junto no `momento[:agora]`, só para o que depende de quem está online (L1.11).
   # - **A falha para o mundo:** o evento que falha continua pendente, com a tentativa e o erro anotados, e o avanço para
   #   nele, para não processar o seguinte fora de ordem. O próximo avanço tenta de novo.
   module Avanca
@@ -61,8 +62,9 @@ class Mundo
       end
     end
 
+    # em ordem de minuto; no mesmo minuto, o clima antes de quem o lê (`Agenda.ordem_no_minuto`), depois o `id`
     def proximo(mundo, ate)
-      Evento.pendentes.where(mundo_id: mundo.id).where('minuto <= ?', ate).order(:minuto, :id)
+      Evento.pendentes.where(mundo_id: mundo.id).where('minuto <= ?', ate).order(:minuto, Agenda.ordem_no_minuto, :id)
             .lock('FOR UPDATE SKIP LOCKED').first
     end
 
@@ -70,8 +72,11 @@ class Mundo
       Evento.pendentes.where(mundo_id: mundo.id).where('minuto <= ?', ate).exists?
     end
 
+    # O `momento` leva também a HORA REAL do processamento (`agora`, L1.11): é o que o mundo sabe de quem está online
+    # quando o evento vence (o offline nunca cobra, `sobrevivencia.md` §7). O handler continua sem ler o relógio.
     def processa!(evento, agora)
-      resultado = Agenda.handler(evento.tipo).call(evento, Relogio.momento(evento.minuto))
+      momento = Relogio.momento(evento.minuto).merge(agora: agora)
+      resultado = Agenda.handler(evento.tipo).call(evento, momento)
       evento.update!(processado_em: agora, resultado: resultado, erro: nil)
     end
 

@@ -1,0 +1,36 @@
+{
+  "_sobre": "A ESCALA DA VIGÍLIA (R8; DD-128): os MESMOS casos do RSpec (`spec/services/servidores/vigilia_spec.rb`, `Servidores::Vigilia.escala`) e do Vitest (`front-lafiga/src/jogo/regras/postos.bdd.test.ts`, `escalaDaVigilia`). Os postos vêm fora de ordem de propósito: a escala ordena (portão, torre, passadiço). O rodízio do guarda único é do servidor (`rodizio: true`) e fica fora destes casos.",
+  "postos": [
+    { "id": "t", "tipo": "torre" },
+    { "id": "p1", "tipo": "portao" },
+    { "id": "m", "tipo": "passadico" },
+    { "id": "p2", "tipo": "portao" }
+  ],
+  "turnos": [
+    { "minuto_do_dia": 1200, "turno": 0 },
+    { "minuto_do_dia": 1319, "turno": 0 },
+    { "minuto_do_dia": 1320, "turno": 1 },
+    { "minuto_do_dia": 0, "turno": 2 },
+    { "minuto_do_dia": 150, "turno": 3 },
+    { "minuto_do_dia": 239, "turno": 3 },
+    { "minuto_do_dia": 240, "turno": null },
+    { "minuto_do_dia": 600, "turno": null }
+  ],
+  "escalas": [
+    { "nome": "dois guardas, quatro postos: os portões primeiro",
+      "entrada": { "moradores": ["b", "a"], "minuto_do_dia": 1260, "dia": 3 },
+      "esperado": { "turno": 0, "noite": 3, "guardas": [{ "posto": "p1", "morador": "a" }, { "posto": "p2", "morador": "b" }] } },
+    { "nome": "três guardas: portões e a torre, o passadiço fica sem guarda",
+      "entrada": { "moradores": ["a", "b", "c"], "minuto_do_dia": 1380, "dia": 5 },
+      "esperado": { "turno": 1, "noite": 5, "guardas": [{ "posto": "p1", "morador": "a" }, { "posto": "p2", "morador": "b" }, { "posto": "t", "morador": "c" }] } },
+    { "nome": "às 2h a noite é a do dia anterior",
+      "entrada": { "moradores": ["a"], "minuto_do_dia": 120, "dia": 4 },
+      "esperado": { "turno": 3, "noite": 3, "guardas": [{ "posto": "p1", "morador": "a" }] } },
+    { "nome": "de dia, ninguém",
+      "entrada": { "moradores": ["a", "b"], "minuto_do_dia": 600, "dia": 3 },
+      "esperado": { "turno": null, "noite": 2, "guardas": [] } },
+    { "nome": "mais guardas que postos: a fila corre pelos moradores",
+      "entrada": { "moradores": ["x", "y", "z", "w"], "minuto_do_dia": 0, "dia": 2, "so_os_portoes": true },
+      "esperado": { "turno": 2, "noite": 1, "guardas": [{ "posto": "p1", "morador": "w" }, { "posto": "p2", "morador": "x" }] } }
+  ]
+}

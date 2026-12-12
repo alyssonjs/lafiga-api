@@ -414,6 +414,14 @@ class EquipmentRules
     def equip_slot(item)
       return nil unless item
 
+      # ROUPA MÁGICA (03/11): o editor de item mágico declara a roupa completa
+      # por `sub_category: 'clothing'` no registro gêmeo (mesmo slug). Só nas
+      # linhas mágicas — o mesmo gate do `uses`, para não consultar toda linha.
+      if magic_line?(item) && item.respond_to?(:magic_twin_sub_category) &&
+         item.magic_twin_sub_category.to_s.strip.downcase == 'clothing'
+        return 'clothing'
+      end
+
       db_item = item.respond_to?(:item) ? item.item : nil
       # Mesmo guard de N+1 de `weapon_props`: sem FK resolvida não vale um
       # find_by por linha do inventário.

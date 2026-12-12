@@ -62,6 +62,8 @@ class BattleMap < ApplicationRecord
   belongs_to :group, optional: true
   # o setor da campanha que este mapa desenha (L1.2): o assentamento, a floresta…
   belongs_to :setor, optional: true
+  # a CASCA do mundo de um servidor do jogo (DD-150): os coletáveis e as peças do acampamento das contas dele
+  belongs_to :servidor, optional: true
   has_many :schedules, dependent: :nullify
   has_many :schedule_battle_maps, dependent: :destroy
   has_many :mapa_blocos, dependent: :delete_all
@@ -184,6 +186,22 @@ class BattleMap < ApplicationRecord
     armazenamento == 'blocos'
   end
 
+  # Os blocos (bc, bl) da casca de um SERVIDOR, criados vazios se ainda não existem (DD-150): o mundo do servidor sai da
+  # semente no cliente, e o servidor só guarda o que as contas mudam nele. O mapa de grupo segue como era: o bloco que
+  # falta é "fora do mapa". `pares`: [[bc, bl], …]; os de fora do mapa ficam de fora.
+  def garante_blocos!(pares)
+    return unless servidor_id
+
+    pares.uniq.each do |bc, bl|
+      next unless bc >= 0 && bl >= 0 && bc * MapaBloco::LADO < width && bl * MapaBloco::LADO < height
+      # o que já existe não passa pelo `create`: a validação de unicidade do `bc` recusaria antes do índice (o 2º pôr
+      # no mesmo bloco dava "Bc has already been taken"); a corrida de dois `create` o índice resolve
+      next if mapa_blocos.exists?(bc: bc, bl: bl)
+
+      mapa_blocos.create_or_find_by!(bc: bc, bl: bl) { |b| b.terreno = MapaBloco.terreno_vazio(self, bc, bl) }
+    end
+  end
+
   def writable_by?(user)
     return false if user.nil?
     Group.user_is_dm?(user) || user_id == user.id
@@ -208,6 +226,7 @@ class BattleMap < ApplicationRecord
     return true if Group.user_is_dm?(user)
     return true if user_id == user.id
     return true if group_id.present? && group&.member?(user)
+    return true if servidor_id.present? && servidor&.membro?(user)
 
     readable_via_linked_schedule?(user) ||
       readable_via_hub_schedule?(user)

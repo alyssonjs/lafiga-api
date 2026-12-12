@@ -41,7 +41,8 @@ module MapaBlocos
       bloco = mapa.mapa_blocos.lock.find_or_initialize_by(bc: item[:bc], bl: item[:bl])
       bloco.terreno = como_json(item[:terreno]) unless item[:terreno].nil?
       bloco.objetos = como_json(item[:objetos]) unless item[:objetos].nil?
-      bloco.terreno = { 'camadas' => {} } if bloco.new_record? && item[:terreno].nil?
+      # o bloco novo sem terreno fica sem grades, e o modelo recusa: quem cria o bloco manda o terreno dele
+      bloco.terreno = { 'grades' => {} } if bloco.new_record? && item[:terreno].nil?
       return Resultado.new(bloco: bloco, mudou: false) unless bloco.new_record? || bloco.changed?
 
       bloco.versao += 1 if bloco.persisted?

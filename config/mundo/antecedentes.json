@@ -1,0 +1,39 @@
+{
+  "_sobre": "O ANTECEDENTE na criação do sobrevivente (L1.10; DD-112, DD-116; `design/ui/README.md` §4). Lido pelo servidor (Sobreviventes::Antecedente: o `GET vila/criacao` e o `Sobreviventes::Cria`) e pelo front (front-lafiga/src/jogo/regras/antecedente.ts, no Vitest, via /api-canonical). O nome, as perícias, as ferramentas, a característica e os traços sugeridos vêm de `config/backgrounds_phb.yml` (os 13 do PHB 2014); aqui fica só o que a sobrevivência acrescenta: os 3 atributos do bônus do PHB 2024 (`.cursor/dnd-rules/backgrounds.md`; null = o antecedente de livro antigo, quaisquer 2 ou 3), a estrela, o item útil (os ids de `coleta.json`), a lembrança de 0 g e os efeitos da característica na Fase 1. Muda aqui, sem migration (as lembranças se ressemeiam).",
+  "versao": 1,
+  "bonus": {
+    "modos": { "2-1": [2, 1], "1-1-1": [1, 1, 1] },
+    "teto": 20
+  },
+  "item_padrao": { "fruta": 2 },
+  "nunca_no_inicio": ["pedra", "lasca-de-pedra", "fogueira-montada", "lenha"],
+  "lembrancas": [
+    { "api_index": "lembranca-simbolo-sagrado", "nome": "Símbolo sagrado", "kind": "gear", "peso_g": 0, "props": { "lembranca": true } },
+    { "api_index": "lembranca-capuz-escuro", "nome": "Capuz escuro", "kind": "gear", "peso_g": 0, "props": { "lembranca": true } },
+    { "api_index": "lembranca-sinete-falso", "nome": "Sinete falso", "kind": "gear", "peso_g": 0, "props": { "lembranca": true } },
+    { "api_index": "lembranca-carta-de-admirador", "nome": "Carta de um admirador", "kind": "gear", "peso_g": 0, "props": { "lembranca": true } },
+    { "api_index": "lembranca-carta-da-guilda", "nome": "Carta de apresentação da guilda", "kind": "gear", "peso_g": 0, "props": { "lembranca": true } },
+    { "api_index": "lembranca-diario", "nome": "Diário de anotações", "kind": "gear", "peso_g": 0, "props": { "lembranca": true } },
+    { "api_index": "lembranca-anel-de-sinete", "nome": "Anel de sinete", "kind": "gear", "peso_g": 0, "props": { "lembranca": true } },
+    { "api_index": "lembranca-trofeu-de-caca", "nome": "Troféu de caça", "kind": "gear", "peso_g": 0, "props": { "lembranca": true } },
+    { "api_index": "lembranca-carta-de-colega", "nome": "Carta de um colega falecido", "kind": "gear", "peso_g": 0, "props": { "lembranca": true } },
+    { "api_index": "lembranca-amuleto-da-sorte", "nome": "Amuleto da sorte", "kind": "gear", "peso_g": 0, "props": { "lembranca": true } },
+    { "api_index": "lembranca-insignia-de-patente", "nome": "Insígnia de patente", "kind": "gear", "peso_g": 0, "props": { "lembranca": true } },
+    { "api_index": "lembranca-recordacao-dos-pais", "nome": "Recordação dos pais", "kind": "gear", "peso_g": 0, "props": { "lembranca": true } }
+  ],
+  "antecedentes": {
+    "acolyte":       { "atributos_do_bonus": ["int", "wis", "cha"], "bom_para_sobreviver": false, "item_util": { "fruta": 2 }, "lembranca": "lembranca-simbolo-sagrado", "efeitos": [] },
+    "criminal":      { "atributos_do_bonus": ["dex", "con", "int"], "bom_para_sobreviver": false, "item_util": { "fruta": 2 }, "lembranca": "lembranca-capuz-escuro", "efeitos": [] },
+    "charlatan":     { "atributos_do_bonus": ["dex", "con", "cha"], "bom_para_sobreviver": false, "item_util": { "fruta": 2 }, "lembranca": "lembranca-sinete-falso", "efeitos": [] },
+    "entertainer":   { "atributos_do_bonus": ["str", "dex", "cha"], "bom_para_sobreviver": false, "item_util": { "fruta": 2 }, "lembranca": "lembranca-carta-de-admirador", "efeitos": [] },
+    "folk-hero":     { "atributos_do_bonus": null, "bom_para_sobreviver": true, "item_util": { "machado-de-pedra": 1 }, "lembranca": null, "efeitos": [] },
+    "guild-artisan": { "atributos_do_bonus": null, "bom_para_sobreviver": false, "item_util": { "fruta": 2 }, "lembranca": "lembranca-carta-da-guilda", "efeitos": [] },
+    "hermit":        { "atributos_do_bonus": ["con", "wis", "cha"], "bom_para_sobreviver": true, "item_util": { "raiz": 2 }, "lembranca": "lembranca-diario", "efeitos": [] },
+    "noble":         { "atributos_do_bonus": ["str", "int", "cha"], "bom_para_sobreviver": false, "item_util": { "fruta": 2 }, "lembranca": "lembranca-anel-de-sinete", "efeitos": [] },
+    "outlander":     { "atributos_do_bonus": null, "bom_para_sobreviver": true, "item_util": { "lanca-de-pedra": 1 }, "lembranca": "lembranca-trofeu-de-caca", "efeitos": ["vantagem_no_forrageio", "anda_na_mata_fechada"] },
+    "sage":          { "atributos_do_bonus": ["con", "int", "wis"], "bom_para_sobreviver": false, "item_util": { "fruta": 2 }, "lembranca": "lembranca-carta-de-colega", "efeitos": [] },
+    "sailor":        { "atributos_do_bonus": ["str", "dex", "wis"], "bom_para_sobreviver": true, "item_util": { "corda-de-fibra": 1 }, "lembranca": "lembranca-amuleto-da-sorte", "efeitos": [] },
+    "soldier":       { "atributos_do_bonus": ["str", "dex", "con"], "bom_para_sobreviver": true, "item_util": { "fruta": 2 }, "lembranca": "lembranca-insignia-de-patente", "efeitos": [] },
+    "urchin":        { "atributos_do_bonus": null, "bom_para_sobreviver": true, "item_util": { "fruta": 2 }, "lembranca": "lembranca-recordacao-dos-pais", "efeitos": [] }
+  }
+}

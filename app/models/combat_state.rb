@@ -123,8 +123,10 @@ class CombatState < ApplicationRecord
   # fluxos). A persistência é simples (uma única interação activa por combate).
 
   # Substitui/cria a interação activa. `payload` é o hash já normalizado.
+  # O prazo da reação (`expires_at`) é carimbado aqui, no único ponto de escrita,
+  # comparando com a interação anterior (doc 32, item 3).
   def set_active_interaction!(payload)
-    update!(active_interaction: payload)
+    update!(active_interaction: ::Combat::InteractionService.stamp_reaction_deadline(payload, active_interaction))
     self
   end
 

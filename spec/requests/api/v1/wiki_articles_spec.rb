@@ -15,10 +15,12 @@ RSpec.describe 'Wiki Articles API', type: :request do
   let(:dm_role)     { Role.find_by(name: 'DM')     || create(:role, name: 'DM') }
   let(:player_role) { Role.find_by(name: 'Player') || create(:role, name: 'Player') }
   let(:editor_role) { Role.find_by(name: 'Editor') || create(:role, name: 'Editor') }
+  let(:admin_role)  { Role.find_by(name: 'Admin')  || create(:role, name: 'Admin') }
 
   let(:dm)     { create(:user, role: dm_role) }
   let(:player) { create(:user, role: player_role) }
   let(:editor) { create(:user, role: editor_role) }
+  let(:admin)  { create(:user, role: admin_role) }
 
   let!(:solarius) do
     WikiArticle.create!(section: 'gods', slug: 'god-01', position: 0,
@@ -77,6 +79,14 @@ RSpec.describe 'Wiki Articles API', type: :request do
             headers: bearer_headers_for(dm)
 
       expect(response).to have_http_status(:ok)
+      expect(solarius.reload.data['lore']).to eq('Texto novo da mesa.')
+    end
+
+    it 'o Admin (o apelido legado do Mestre) também reescreve' do
+      patch '/api/v1/admin/wiki_articles/god-01', params: reescrita, as: :json,
+            headers: bearer_headers_for(admin)
+
+      expect(response).to have_http_status(:ok)
     end
 
     it 'jogador comum recebe 403 e o texto fica intacto' do
@@ -120,6 +130,14 @@ RSpec.describe 'Wiki Articles API', type: :request do
       expect(response.parsed_body['wiki_article']['position']).to eq(2)
     end
 
+    it 'o Mestre também cria' do
+      post '/api/v1/admin/wiki_articles',
+           params: { wiki_article: { section: 'gods', slug: 'god-97', data: { 'name' => 'Do Mestre' } } },
+           as: :json, headers: bearer_headers_for(dm)
+
+      expect(response).to have_http_status(:created)
+    end
+
     it 'sem slug, deriva do nome que o redator escreveu' do
       post '/api/v1/admin/wiki_articles',
            params: { wiki_article: { section: 'gods', data: { 'name' => 'Deus Sem Slug' } } },
@@ -156,6 +174,14 @@ RSpec.describe 'Wiki Articles API', type: :request do
 
       expect(response).to have_http_status(:no_content)
       expect(WikiArticle.in_section('gods').pluck(:slug)).to eq(['god-01'])
+    end
+
+    it 'o Mestre também apaga' do
+      delete '/api/v1/admin/wiki_articles/god-02', params: { section: 'gods' },
+             headers: bearer_headers_for(dm)
+
+      expect(response).to have_http_status(:no_content)
+      expect(WikiArticle.exists?(lunara.id)).to be(false)
     end
 
     it 'jogador comum recebe 403 e o artigo continua lá' do

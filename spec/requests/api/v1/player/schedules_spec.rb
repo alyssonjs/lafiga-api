@@ -516,18 +516,21 @@ RSpec.describe 'Api::V1::Player::SchedulesController', type: :request do
       ScheduleCharacter.create!(schedule: foreign_schedule, character: foreign_char)
     end
 
-    it 'lista a sessão mesmo sem pertencer ao grupo' do
+    # O index é estreito (Schedule.for_player_index, desde 5cbd498): a mesa
+    # alheia só se abre pelo `show` (modo observador, link direto).
+    it 'não lista a sessão de mesa sem vínculo com a conta' do
       get '/api/v1/player/schedules', headers: headers
 
       expect(response).to have_http_status(:ok)
       ids = response.parsed_body['schedules'].map { |s| s['id'] }
-      expect(ids).to include(foreign_schedule.id)
+      expect(ids).not_to include(foreign_schedule.id)
     end
 
-    it 'redige dm_notes na listagem para quem não tem vínculo com a mesa' do
-      get '/api/v1/player/schedules', headers: headers
+    it 'redige dm_notes na listagem para jogador da mesa que não é o mestre' do
+      get '/api/v1/player/schedules', headers: bearer_headers_for(other_user)
 
       row = response.parsed_body['schedules'].find { |s| s['id'] == foreign_schedule.id }
+      expect(row).to be_present
       expect(row['dm_notes']).to eq('')
     end
 

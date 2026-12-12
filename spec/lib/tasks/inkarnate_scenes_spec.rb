@@ -155,9 +155,11 @@ RSpec.describe 'índice de cenas do Inkarnate' do
     expect(gerador).to match(/def ordem_das_camadas/)
     expect(gerador).to match(/cmd-layer-add/)
     expect(gerador).to match(/atIndex/)
-    # a ordem é resolvida uma vez e REUSADA na máscara de terra
+    # a ordem é resolvida uma vez e REUSADA no fundo e na máscara de terra
+    # (o fundo ganhou kwargs — assar, visiveis… — depois da ordem, eebdcb0)
     expect(gerador).to match(/ordem = ordem_das_camadas\(cmds\)/)
-    expect(gerador).to match(/compoe_fundo\(cena, caminho_fundo, ordem\)/)
+    expect(gerador).to match(/compoe_fundo\(cena, caminho_fundo, ordem[,)]/)
+    expect(gerador).to match(/salva_mascara_de_terra\(cena, ordem,/)
   end
 
   it '⚠️ a silhueta de terra (semente da Ferramenta) só existe quando distingue terra de mar' do

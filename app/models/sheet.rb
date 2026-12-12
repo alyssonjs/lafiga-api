@@ -35,6 +35,9 @@ class Sheet < ApplicationRecord
 
   has_one :runtime_state, class_name: 'SheetRuntimeState', dependent: :destroy
 
+  # O HP mudou (pelo Mestre, pelo jogador): a mesa vê na hora (09/12).
+  after_update_commit :avisa_mudanca_de_hp, if: -> { (Sheets::HpBroadcaster::CAMPOS & saved_changes.keys).any? }
+
   before_validation :reconcile_coins_into_primary_pouch_if_needed
   before_validation :normalize_coin_pouches
   before_validation :sync_aggregate_coins_from_pouches
@@ -473,5 +476,9 @@ class Sheet < ApplicationRecord
     return unless sub_race.present? && sub_race.race_id != race_id
 
     errors.add(:sub_race, 'deve pertencer à raça selecionada.')
+  end
+
+  def avisa_mudanca_de_hp
+    Sheets::HpBroadcaster.broadcast_change(self)
   end
 end

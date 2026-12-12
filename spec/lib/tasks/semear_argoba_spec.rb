@@ -60,9 +60,9 @@ RSpec.describe 'mundo:semear_argoba' do
     mapas = BattleMap.where(setor_id: campanha.setores.find_by!(chave: 'assentamento').id)
     expect(mapas.count).to eq(1)
     expect(mapas.first).to have_attributes(
-      map_kind: 'vila', armazenamento: 'blocos', width: 200, height: 200, cells: [], group_id: group.id, user_id: mestre.id,
+      map_kind: 'vila', armazenamento: 'blocos', width: 1000, height: 1000, cells: [], group_id: group.id, user_id: mestre.id,
     )
-    expect(saida).to include("mapa do assentamento: battle_map #{mapas.first.id} (200×200, 0 blocos)")
+    expect(saida).to include("mapa do assentamento: battle_map #{mapas.first.id} (1000×1000, 0 blocos)")
   end
 
   it 'grupo sem Mestre não ganha mapa: o dono do mapa é o Mestre do grupo' do

@@ -57,7 +57,9 @@ RSpec.describe 'RaceRules YAML integration' do
     expect(applied[:ability][:increases]).to include({ ability: 'DEX', amount: 2 })
     expect(applied[:ability][:increases]).to include({ ability: 'CHA', amount: 1 })
     expect(applied[:speed]).to eq(30)
-    expect(applied[:darkvision]).to include(range: 60)
+    # `applied[:darkvision]` é o alcance em ft (RaceRules.darkvision_from); o
+    # `{range: N}` fica só no YAML.
+    expect(applied[:darkvision]).to eq(60)
     expect(applied[:languages]).to include('Comum', 'Élfico')
     expect(applied.dig(:proficiencies, :skills, :fixed)).to contain_exactly('Percepção', 'Furtividade')
     expect(keys).to include('darkvision', 'feline_agility', 'cat_claws_1d4_slashing', 'cats_talent')

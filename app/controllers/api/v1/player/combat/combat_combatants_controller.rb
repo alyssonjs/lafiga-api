@@ -17,11 +17,12 @@ module Api::V1::Player::Combat
     # resultado). Numero alto so viria de cliente com bug ou abuso.
     MAX_TURN_STATE_OPS = 32
 
-    before_action :authorize_write!, except: [:index, :update, :turn_state, :record_death_save, :apply_typed_damage, :resolve_pending_save, :consume_bardic_inspiration]
+    before_action :authorize_write!, except: [:index, :update, :turn_state, :record_death_save, :apply_typed_damage, :resolve_pending_save, :roll_pending_save, :roll_initiative, :consume_bardic_inspiration]
     before_action :ensure_combat_state!, only: [:create, :reorder]
     before_action :set_combatant,
-                  only: [:update, :turn_state, :destroy, :apply_damage, :apply_typed_damage, :resolve_pending_save, :consume_bardic_inspiration, :heal, :record_death_save]
+                  only: [:update, :turn_state, :destroy, :apply_damage, :apply_typed_damage, :resolve_pending_save, :roll_pending_save, :roll_initiative, :consume_bardic_inspiration, :heal, :record_death_save]
     before_action :authorize_combatant_update!, only: [:update]
+    before_action :authorize_roll_initiative!, only: [:roll_initiative]
     before_action :trace_apply_typed_damage_received!, only: [:apply_typed_damage]
     before_action :authorize_apply_typed_damage!, only: [:apply_typed_damage]
     before_action :authorize_record_death_save!, only: [:record_death_save]
@@ -121,6 +122,77 @@ module Api::V1::Player::Combat
         render json: { combatant: ::Combat::Serializers.combatant(@combatant) }, status: :ok
       else
         render json: { errors: @combatant.errors.full_messages }, status: :unprocessable_entity
+      end
+    end
+
+    # A INICIATIVA rolada no SERVIDOR (doc 32, item 2): o d20 sai do `Dados::Rola` (fonte segura, selada), nunca do
+    # navegador. Body opcional: { advantage: 'advantage' } (Instinto Selvagem). O jogador só rola a do PRÓPRIO
+    # combatente, e só uma vez (de nil para o valor); o DM rola e rerrola qualquer um.
+    def roll_initiative
+      combat_state = @combatant.combat_state
+      bonus = @combatant.initiative_bonus.to_i
+      vantagem = params[:advantage].to_s == 'advantage'
+      sinal = bonus.negative? ? bonus.to_s : "+#{bonus}"
+      expressao = "#{vantagem ? '2d20kh1' : '1d20'}#{bonus.zero? ? '' : sinal}"
+      rolagem = nil
+      ja_rolada = false
+      @combatant.with_lock do
+        @combatant.reload
+        if !site_or_table_dm? && !@combatant.initiative.nil?
+          ja_rolada = true
+          next
+        end
+        rolagem = ::Dados::Rola.call(
+          expressao: expressao,
+          chave: "combate:#{combat_state.id}:ini:#{@combatant.id}:#{SecureRandom.hex(6)}",
+          fonte: :segura,
+          contexto: { 'tipo' => 'iniciativa', 'combatente' => @combatant.id, 'usuario' => @current_user.id },
+        )
+        @combatant.update!(initiative: rolagem.total)
+      end
+      return render json: { error: 'a iniciativa deste combatente já foi rolada' }, status: :conflict if ja_rolada
+
+      ::Combat::SortInitiativePositionsService.call(combat_state: combat_state.reload)
+      @combatant.reload
+      ::Combat::Broadcaster.state_changed(combat_state.reload)
+      combat_state.combat_combatants.order(:position).each { |c| ::Combat::Broadcaster.combatant_upserted(c) }
+
+      grupo = rolagem.dados.first
+      d20 = grupo['mantidos'].first
+      descartada = vantagem ? (grupo['rolagens'] - [d20]).first || d20 : nil
+      faces = descartada ? "d20[#{grupo['rolagens'].join('|')}]" : "d20(#{d20})"
+      render json: {
+        combatant: ::Combat::Serializers.combatant(@combatant),
+        roll: {
+          total: rolagem.total,
+          d20: d20,
+          d20_alt: descartada,
+          bonus: bonus,
+          advantage: vantagem ? 'advantage' : nil,
+          breakdown: "#{faces}#{bonus.zero? ? '' : " #{sinal}"} = #{rolagem.total}",
+          selo: ::SessionFeed::RolagemDoServidor.selo(rolagem),
+        }.compact,
+      }, status: :ok
+    end
+
+    # O d20 do TR pendente rolado no SERVIDOR, SEM aplicar (a fase 1 da Inspiração Bárdica: o alvo vê a face antes de
+    # decidir). A chave é a do card do TR: o `resolve_pending_save` seguinte relê a MESMA rolagem.
+    # Body: { save_id, card_roll_group_id, advantage }.
+    def roll_pending_save
+      result = ::Combat::PendingSaveResolutionService.call(
+        combatant: @combatant,
+        current_user: @current_user,
+        save_id: params[:save_id],
+        card_roll_group_id: params[:card_roll_group_id],
+        advantage: params[:advantage],
+        somente_rolar: true,
+      )
+      if result.success?
+        render json: { save_id: result.result[:save_id], roll: result.result[:roll] }, status: :ok
+      else
+        status = result.errors.key?(:authorization) ? :forbidden :
+          (result.errors.key?(:conflict) ? :conflict : :unprocessable_entity)
+        render json: { errors: result.errors.full_messages }, status: status
       end
     end
 
@@ -328,11 +400,10 @@ module Api::V1::Player::Combat
       result = ::Combat::PendingSaveResolutionService.call(
         combatant: @combatant,
         current_user: @current_user,
-        d20: params[:d20],
+        # O d20 NÃO vem do cliente: o serviço rola no servidor (ou relê a rolagem do `roll_pending_save`).
         save_id: params[:save_id],
         card_roll_group_id: params[:card_roll_group_id],
         bardic_bonus: params[:bardic_bonus],
-        d20_alt: params[:d20_alt],
         advantage: params[:advantage],
       )
 
@@ -707,6 +778,15 @@ module Api::V1::Player::Combat
       return if reactor_targeting_this_combatant?
 
       render json: { error: 'sem permissao para mutar o turn_state deste combatente' }, status: :forbidden
+    end
+
+    # A iniciativa pelo servidor: o DM sempre; o dono do combatente (a recusa da segunda rolagem fica na action, sob
+    # o lock).
+    def authorize_roll_initiative!
+      return if site_or_table_dm?
+      return if player_owns_combatant?
+
+      render json: { error: 'apenas o DM ou o dono do combatente rola esta iniciativa' }, status: :forbidden
     end
 
     def authorize_combatant_update!

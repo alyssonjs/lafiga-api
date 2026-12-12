@@ -45,7 +45,76 @@ module Combat
     DEFENDER_SKILL_OPTIONS = %w[Atletismo Acrobacia].freeze
     ATTACKER_SKILL = 'Atletismo'
 
+    # ---- O PRAZO da reação (doc 32, item 3; estilo BG3) ------------------------
+    # Ao abrir a pergunta (ou trocar de quem responde), o servidor grava
+    # `expires_at`; vencido, vale "não reagiu": o "sim" é recusado (409) e o
+    # "não" continua aceito (o front o manda sozinho ao zerar a contagem).
+    # Só as perguntas de REAÇÃO (sim/não de um reator) têm prazo: a disputa
+    # (`contest`, uma rolagem), o consentimento de alvo e a conjuração hostil
+    # (com a arbitragem do Mestre) ficam de fora.
+    REACTION_DEADLINE_SECONDS = 20
+    REACTION_DEADLINE_PHASES = {
+      KIND_OPPORTUNITY_ATTACK => %w[roll awaiting_protector awaiting_consent],
+      KIND_INSTINCTIVE_FORTITUDE => %w[declared],
+      KIND_PROTECTIVE_SWAP => %w[awaiting_protector awaiting_consent],
+      KIND_TRIBE_DEFENDER => %w[declared],
+      KIND_COMBAT_INSPIRATION_AC => %w[declared],
+      KIND_STRONG_PERSONALITY => %w[declared],
+    }.freeze
+
     module_function
+
+    # Devolve o payload com `expires_at` (ISO 8601, UTC) e `deadline_seconds`
+    # quando é uma pergunta de reação com alguém pendente; senão, sem os dois.
+    # O prazo se MANTÉM enquanto for a mesma interação, a mesma fase e o mesmo
+    # reator da vez (o eco/PUT repetido não o renova); muda o reator → prazo novo.
+    def stamp_reaction_deadline(payload, previous = nil, now: Time.current)
+      return payload unless payload.is_a?(Hash)
+
+      out = stringify(payload)
+      out.delete('expires_at')
+      out.delete('deadline_seconds')
+      return out unless reaction_deadline_applies?(out)
+
+      prev = previous.is_a?(Hash) ? stringify(previous) : nil
+      same_question = prev && prev['expires_at'].present? && prev['id'].to_s == out['id'].to_s &&
+                      prev['phase'].to_s == out['phase'].to_s && deadline_head(prev) == deadline_head(out)
+      out['expires_at'] = same_question ? prev['expires_at'] : (now + REACTION_DEADLINE_SECONDS).utc.iso8601(3)
+      out['deadline_seconds'] = REACTION_DEADLINE_SECONDS
+      out
+    end
+
+    def reaction_deadline_expired?(interaction, now: Time.current)
+      it = stringify(interaction)
+      return false unless reaction_deadline_applies?(it) && it['expires_at'].present?
+
+      expires_at = Time.iso8601(it['expires_at'].to_s)
+      now > expires_at
+    rescue ArgumentError
+      false
+    end
+
+    # A resposta é um "sim" (gasta a reação / aceita)? O "não" passa mesmo vencido.
+    def accepting_response?(interaction, params)
+      it = stringify(interaction)
+      p = stringify(params)
+      if it['kind'] == KIND_OPPORTUNITY_ATTACK
+        return !truthy(dig(p, 'opportunity_attack', 'ignored')) if it['phase'] == 'roll'
+
+        return truthy(dig(p, 'protective_swap', 'accept'))
+      end
+      truthy(dig(p, it['kind'].to_s, 'accept'))
+    end
+
+    def reaction_deadline_applies?(interaction)
+      Array(REACTION_DEADLINE_PHASES[interaction['kind'].to_s]).include?(interaction['phase'].to_s) &&
+        deadline_head(interaction).present?
+    end
+
+    def deadline_head(interaction)
+      Array(interaction['pending_responders']).find { |r| !truthy(stringify(r)['responded']) }
+        &.then { |r| stringify(r)['character_id'].to_s }
+    end
 
     # ---- upsert (atacante propõe / o atacante já rolou) -----------------------
     # Cria a interação na fase `roll` com o defensor como pending responder

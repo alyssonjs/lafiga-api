@@ -21,10 +21,16 @@ module Combat
       'inconsciente' => 'unconscious',
     }.freeze
 
-    def initialize(combatant:, current_user:, d20:, save_id:, card_roll_group_id: nil, bardic_bonus: nil,
-                   d20_alt: nil, advantage: nil)
+    # `d20:` (e `d20_alt:`) são as FACES FIXAS, só para os testes do serviço: o controller não as passa, e então o
+    # servidor rola com o `Dados::Rola` (doc 32, item 2). `somente_rolar: true` rola, guarda as faces no pending e
+    # devolve sem aplicar nada (a fase 1 da
+    # Inspiração Bárdica).
+    def initialize(combatant:, current_user:, save_id:, d20: nil, card_roll_group_id: nil, bardic_bonus: nil,
+                   d20_alt: nil, advantage: nil, somente_rolar: false)
       @combatant = combatant
       @current_user = current_user
+      @faces_fixas = !d20.nil?
+      @somente_rolar = somente_rolar
       @d20 = d20.to_i
       # Vantagem/desvantagem no TR imposto (ex.: Cancao de Protecao do Bardo).
       # O cliente rola AS DUAS faces e diz o modo; QUEM ESCOLHE e o servidor —
@@ -55,9 +61,17 @@ module Combat
           return reject(:conflict, 'o card do teste pendente foi substituido')
         end
         return reject(:authorization, 'usuario nao controla o alvo, a fonte ou a mesa') unless authorized?(pending)
-        return reject(:pending, 'este endpoint resolve apenas testes pendentes com dano') unless pending.key?('aoeDamage')
+        # Só a RESOLUÇÃO exige dano; a fase 1 (`somente_rolar`) também serve ao TR só de condição (doc 32, item 2):
+        # o servidor dá as faces e o cliente segue aplicando a condição.
+        unless pending.key?('aoeDamage') || @somente_rolar
+          return reject(:pending, 'este endpoint resolve apenas testes pendentes com dano')
+        end
 
         auto_fail = auto_fail?(pending['ability'])
+        if @somente_rolar
+          next payload = rolagem_somente!(pending, auto_fail)
+        end
+        rola_no_servidor!(pending) unless @faces_fixas || auto_fail
         unless auto_fail || (1..20).cover?(@d20)
           return reject(:d20, 'deve estar entre 1 e 20')
         end
@@ -72,6 +86,7 @@ module Combat
         damage_result = apply_damage(resolve_damage_parcels(pending, save))
         raise ActiveRecord::Rollback unless damage_result
 
+        save[:selo] = ::SessionFeed::RolagemDoServidor.selo(@rolagem) if @rolagem
         next_turn_state = Hash(@combatant.turn_state).deep_dup
         next_turn_state.delete(PENDING_KEY)
         if bardic.positive?
@@ -107,6 +122,37 @@ module Combat
     end
 
     private
+
+    # A fase 1: rola as faces e devolve, sem tocar no HP nem no turn_state (um PATCH do cliente por cima não as
+    # perde: a resolução as relê pela MESMA chave). Só com o card do TR, que é único por lançamento.
+    def rolagem_somente!(pending, auto_fail)
+      return reject(:auto_fail, 'falha automática: não há dado a rolar') if auto_fail
+      return reject(:card_roll_group_id, 'o TR sem card não tem fase 1') if pending['cardRollGroupId'].blank?
+
+      rola_no_servidor!(pending)
+      roll = { 'd20' => @d20, 'd20Alt' => @d20_alt, 'advantage' => @advantage }.compact
+      { combatant: @combatant, save_id: pending['saveId'].to_s,
+        roll: roll.merge('selo' => ::SessionFeed::RolagemDoServidor.selo(@rolagem)) }
+    end
+
+    # As faces do d20 pelo servidor (`Dados::Rola`, fonte segura e selada). Com o card do TR a chave é a do
+    # lançamento: a fase 1 e a resolução leem a MESMA rolagem, e o modo é o da primeira (o cliente não troca de
+    # vantagem depois de ver o dado). Há vantagem/desvantagem → 2d20, e quem escolhe a face é o `choose_face`.
+    def rola_no_servidor!(pending)
+      card = pending['cardRollGroupId'].to_s.presence
+      base = "combate:#{@combatant.combat_state_id}:tr:#{@combatant.id}:#{@save_id}"
+      @rolagem = ::Dados::Rola.call(
+        expressao: @advantage == 'normal' ? '1d20' : '2d20',
+        chave: card ? "#{base}:#{card}" : "#{base}:#{SecureRandom.hex(6)}",
+        fonte: :segura,
+        contexto: { 'tipo' => 'tr', 'combatente' => @combatant.id, 'saveId' => @save_id, 'advantage' => @advantage,
+                    'usuario' => @current_user&.id },
+      )
+      faces = Array(@rolagem.dados.first&.dig('rolagens'))
+      @d20 = faces[0].to_i
+      @d20_alt = faces.size > 1 ? faces[1].to_i : nil
+      @advantage = faces.size > 1 ? (@rolagem.contexto || {})['advantage'].presence || 'normal' : 'normal'
+    end
 
     def reject(key, message)
       errors.add(key, message)

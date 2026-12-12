@@ -21,6 +21,9 @@ Rails.application.routes.draw do
       # Front consome após boot/login para derivar `role`/`permissions` em vez
       # de confiar em localStorage. Ver `Api::V1::MeController`.
       get 'me', to: 'me#show'
+      post 'assistente', to: 'assistente#create'
+      post 'assistente/confirmar', to: 'assistente#confirmar'
+      get 'assistente/mensagens', to: 'assistente#mensagens'
       # Preferências de UI da própria conta (hoje só `combat_hotbar`). Ativação,
       # por DM, do novo hotbar de combate — persistida na conta (segue o DM).
       patch 'me/ui_preferences', to: 'me#update_ui_preferences'
@@ -51,6 +54,13 @@ Rails.application.routes.draw do
         end
         resources :users, only: [:index, :show, :update]
         resource :dm_progression_settings, only: [:show, :update], controller: 'dm_progression_settings'
+        # O ZaraGod: a personalidade editável (DM/Admin) e a ajuda na escrita da wiki (DM/Admin/Editor).
+        get 'assistente/configuracao', to: 'assistente_configuracao#show'
+        patch 'assistente/configuracao', to: 'assistente_configuracao#update'
+        post 'assistente/wiki', to: 'assistente_wiki#create'
+        # O ZaraGod criador na sessão (DM/Admin): propõe o aliado ou o monstro; o confirmar grava.
+        post 'assistente/criacao', to: 'assistente_criacao#create'
+        post 'assistente/criacao/confirmar', to: 'assistente_criacao#confirmar'
         resources :characters, only: [:index, :show, :create, :update, :destroy] do
           collection do
             post :provision
@@ -267,6 +277,8 @@ Rails.application.routes.draw do
                 post :apply_damage
                 post :apply_typed_damage          # SERVER-AUTH — ataque multi-parcela tipado (mitiga no servidor)
                 post :resolve_pending_save        # SERVER-AUTH — TR + dano + clear do pending atomicos
+                post :roll_pending_save           # SERVER-AUTH — o d20 do TR rolado no servidor, sem aplicar
+                post :roll_initiative             # SERVER-AUTH — a iniciativa rolada no servidor (Dados::Rola)
                 post :consume_bardic_inspiration  # SERVER-AUTH — gasta o dado sob lock (1 vez só)
                 patch :turn_state                 # SERVER-AUTH — ops granulares versionadas (set/merge/delete)
                 post :heal
@@ -301,6 +313,174 @@ Rails.application.routes.draw do
             collection { post :rolar }
           end
         end
+        resources :world_edits, only: [:show, :update]
+        # A VILA do jogo nas duas casas (o resto do DD-138, `DonoDaVila`): a do grupo antigo e a do servidor; os controllers
+        # são os mesmos, o dono sai do `group_id` ou do `servidor_id`
+        concern :vila_do_jogo do
+          # A vila do jogo (L1.7, só o servidor; DD-51) e o sobrevivente da conta nela (L1.10)
+          resource :vila, only: [:show], controller: 'group_vilas' do
+            post :entrar
+            get :criacao, to: 'group_sobreviventes#criacao'
+            resource :sobrevivente, only: [:show, :create, :update], controller: 'group_sobreviventes' do
+              post :vestir
+              post :tirar
+            end
+            # L1.11 (as necessidades): as rotas do comer, do beber, do deitar e do batimento entram aqui
+            resource :necessidades, only: [:show], controller: 'group_necessidades' do
+              post :comer
+              post :beber
+              post :deitar
+              post :levantar
+              post :batimento
+            end
+            # L1.15: o progresso e os relatos da primeira noite
+            get :tutorial, to: 'group_primeira_noite#tutorial'
+            post :tutorial, to: 'group_primeira_noite#atualiza_tutorial'
+            get :vila_da_coluna, to: 'group_primeira_noite#vila_da_coluna'
+            post 'tutorial/entrega', to: 'group_primeira_noite#entrega'
+            post :telemetria, to: 'group_primeira_noite#telemetria'
+            get :manha, to: 'group_primeira_noite#manha'
+            post 'manha/vista', to: 'group_primeira_noite#manha_vista'
+            # R3 (os moradores da vila da coluna): a lista, abrir a porta do trancado e socorrer o caído
+            get :moradores, to: 'group_moradores#index'
+            post 'moradores/:npc/abre', to: 'group_moradores#abre'
+            post 'moradores/:npc/socorre', to: 'group_moradores#socorre'
+            # R8 (a Lia, o guarda e o companheiro): dar 2 porções à Lia, acolher os andarilhos e as duas ordens do companheiro
+            post 'moradores/:npc/alimenta', to: 'group_moradores#alimenta'
+            post 'andarilhos/acolhe', to: 'group_moradores#acolhe'
+            post 'companheiro/seguir', to: 'group_moradores#seguir'
+            post 'companheiro/ficar', to: 'group_moradores#ficar'
+            unless Rails.env.production?
+              post 'dev/andarilhos/chama', to: 'group_moradores#dev_chama_andarilhos'
+              post 'dev/moradores/chega_ja', to: 'group_moradores#dev_chega_ja'
+            end
+            # R7 (as oficinas dos artesãos): o depósito, a encomenda, o canteiro da horta, a colheita e o minério do veio
+            get :oficinas, to: 'group_oficinas#show'
+            post 'oficinas/deposita', to: 'group_oficinas#deposita'
+            post 'oficinas/retira', to: 'group_oficinas#retira'
+            post 'oficinas/encomenda', to: 'group_oficinas#encomenda'
+            post 'oficinas/canteiro', to: 'group_oficinas#canteiro'
+            post 'oficinas/colhe', to: 'group_oficinas#colhe'
+            post 'oficinas/extrai', to: 'group_oficinas#extrai'
+            post 'dev/oficinas/lote_ja', to: 'group_oficinas#dev_lote_ja' unless Rails.env.production?
+            get :ausencia, to: 'group_primeira_noite#ausencia'
+            post 'ausencia/vista', to: 'group_primeira_noite#ausencia_vista'
+            # L1.12 (a coleta manual e o crafting pessoal): coletar no bloco, a água, fabricar sem oficina
+            resource :coleta, only: [:show], controller: 'group_coleta' do
+              post :coletar
+              post :agua
+              post :cavar
+              post :fabricar
+              # um item na mão e um coletável no bloco, para testar antes do gerador e da tela: fora da produção
+              unless Rails.env.production?
+                post :dar
+                post :por
+              end
+            end
+            # L1.15b (a caça): espantar, atacar, esfolar e pôr um bicho fora da produção
+            resource :caca, only: [], controller: 'group_caca' do
+              post :espantar
+              post :atacar
+              post :esfolar
+              post :abate
+              post :rastreia
+              post :fareja
+              post :conjura
+              post :encontro
+              post :desfecho
+              post :renova
+              get :volta
+              unless Rails.env.production?
+                post :por
+                post :saque
+                post :levar
+                post :vitoria
+              end
+            end
+            unless Rails.env.production?
+              resource :matilha, only: [], controller: 'group_matilha' do
+                post :soltar
+                post :tique
+                post :onda
+              end
+            end
+            # L1.13 (a fogueira e o abrigo): a faixa térmica, as peças do acampamento, o fogo e o abrigo
+            resource :acampamento, only: [:show], controller: 'group_acampamento' do
+              post :colocar
+              post :recolher
+              post :acender
+              # a paliçada do jogador (R4): o portão abre e fecha; a tocha de poste se acende perto de fogo
+              post :portao
+              post :acender_tocha
+              post :alimentar
+              post :apagar
+              post :abrigar
+              post :sair_do_abrigo
+              post :posicao
+              # a fogueira salva (doc 54 S5a): o ponto de volta
+              post :salvar
+              # o clima na mão, antes do L1.9 (o clima pela semente): fora da produção
+              post :clima unless Rails.env.production?
+            end
+            # L1.9 (o clima pela semente): o de agora, o que faz nas tarefas e o previsto de hoje e de amanhã
+            resource :clima, only: [:show], controller: 'group_clima'
+            # R6 (a classe e o nível 1): o catálogo e o estado, a escolha, o Retomar o Fôlego e a Mão Mágica; `abrir` e `prova`
+            # (soltar o lobo da prova da arma) só fora da produção
+            resource :classe, only: [:show], controller: 'group_classe' do
+              post :escolher
+              post :folego
+              post :mao_magica
+              unless Rails.env.production?
+                post :abrir
+                post :prova
+              end
+            end
+            # doc 52 C6.2a: o livro de espaços único do sobrevivente (todas as magias)
+            resource :magias, only: [:show], controller: 'group_magias' do
+              post :gasta
+              post :cria
+              post :devolve
+              post :recuperacao_arcana
+            end
+            # L1.14 (a saúde e a morte): as rotas do estabilizar e do recolher o corpo entram aqui
+            resource :saude, only: [:show], controller: 'group_saude' do
+              post :estabilizar
+              post :recolher
+              post :descanso_curto
+              # o dano e a cura à mão, para testar a morte antes do combate (a Fase 4): fora da produção
+              unless Rails.env.production?
+                post :dano
+                post :cura
+              end
+            end
+          end
+        end
+        # o SERVIDOR do jogo (DD-138): o da conta e os em que ela entrou; entrar pelo código; o mapa do mundo, um por servidor
+        resources :servidores, only: [:index, :create] do
+          collection do
+            post :entrar
+            # o catálogo da criação ANTES do servidor existir (20/10, a mesa: o mundo só nasce depois do personagem)
+            get :criacao, to: 'group_sobreviventes#criacao'
+          end
+          resource :mapa, only: [:show, :update], controller: 'servidor_mapas'
+          # o relógio (DD-149): acertar o dia e a hora pela edição do mapa
+          resource :relogio, only: [:update], controller: 'servidor_relogios'
+          # o chão do gerador (DD-153): a página do dono manda a água, a zona e a colisão dos blocos
+          resource :chao, only: [:show, :update], controller: 'servidor_chaos'
+          # o combate compartilhado (doc 28, MW5): o encontro com anfitrião, a semente dos dados e a versão
+          resources :encontros, only: [:show, :create], controller: 'servidor_encontros' do
+            member do
+              post :entra
+              post :passo
+              post :intencao
+              post :pulso
+              post :assume
+              post :fim
+            end
+          end
+          # a vila, o sobrevivente, as necessidades, a coleta, o acampamento, o clima e a saúde (o resto do DD-138)
+          concerns :vila_do_jogo
+        end
         resources :schedule_characters, only: [:index, :show, :update]
         resources :groups, only: [:index, :show, :create, :update, :destroy] do
           member do
@@ -327,6 +507,7 @@ Rails.application.routes.draw do
           resource :mundo, only: [:show], controller: 'group_mundos'
           # Os mapas da vila do grupo (L1.2): a lista deles, à parte da biblioteca de mapas de sempre
           get 'mapas_da_vila', to: 'group_mapas_da_vila#index'
+          concerns :vila_do_jogo
         end
         resources :bug_reports, only: [:index, :create]
         resources :sheets, only: [:index, :show, :create, :update, :destroy] do

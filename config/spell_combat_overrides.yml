@@ -40,3 +40,91 @@ color-spray:
   save_success: null
   inflicts_conditions:
     - { key: blinded, polarity: debuff, save: null, repeat_save: false }
+
+# ── O efeito pelo banco (19/11): o tipo de dano e a área que o seed não trouxe ──
+# O jogo tira o ELEMENTO (damage.types) e a FORMA (area) do combat_data; sem eles o efeito
+# sai físico e redondo. Valores do livro (PHB/XGE), 1º círculo, lote A da revisão
+# (front-lafiga/src/coverage/estudos/vfx-por-magia/revisao-1-circulo.md).
+
+magic-missile:
+  resolution: auto
+  damage: { dice: 1d4+1, types: [force] }
+  range_ft: 120
+  target_count: 3
+
+arms-of-hadar:
+  resolution: saving_throw
+  save_ability: str
+  save_success: half
+  damage: { dice: 2d6, types: [necrotic], upcast: { 2: 3d6, 3: 4d6, 4: 5d6, 5: 6d6 } }
+  area: { shape: sphere, size_ft: 10 }
+  range_ft: 0
+
+pt-catapulta:
+  resolution: saving_throw
+  save_ability: dex
+  save_success: negates
+  damage: { dice: 3d8, types: [bludgeoning], upcast: { 2: 4d8, 3: 5d8, 4: 6d8, 5: 7d8 } }
+  range_ft: 60
+
+wrathful-smite:
+  resolution: saving_throw
+  save_ability: wis
+  damage: { dice: 1d6, types: [psychic] }
+  range_ft: 0
+
+thunderous-smite:
+  resolution: saving_throw
+  save_ability: str
+  damage: { dice: 2d6, types: [thunder] }
+  range_ft: 0
+
+# o acerto do caco (1d10 perfurante) + a explosão de gelo (2d6, DES) em 5 pés no alvo
+pt-faca-de-gelo:
+  resolution: spell_attack
+  save_ability: dex
+  damage: { dice: 1d10, types: [piercing, cold] }
+  area: { shape: sphere, size_ft: 5 }
+  range_ft: 60
+
+# o tipo é escolhido na hora entre os seis
+chromatic-orb:
+  damage: { dice: 3d8, types: [acid, cold, fire, lightning, poison, thunder], upcast: { 2: 4d8, 3: 5d8, 4: 6d8, 5: 7d8, 6: 8d8, 7: 9d8, 8: 10d8, 9: 11d8 } }
+
+witch-bolt:
+  resolution: spell_attack
+  damage: { dice: 1d12, types: [lightning], upcast: { 2: 2d12, 3: 3d12, 4: 4d12, 5: 5d12 } }
+  range_ft: 30
+
+# o tipo é sorteado no d8 entre os oito
+pt-raio-do-caos:
+  resolution: spell_attack
+  damage: { dice: 2d8+1d6, types: [acid, cold, fire, force, lightning, poison, psychic, thunder] }
+  range_ft: 120
+
+hail-of-thorns:
+  resolution: saving_throw
+  save_ability: dex
+  save_success: half
+  damage: { dice: 1d10, types: [piercing], upcast: { 2: 2d10, 3: 3d10, 4: 4d10, 5: 5d10 } }
+  area: { shape: sphere, size_ft: 5 }
+  range_ft: 0
+
+pt-tremor-de-terra:
+  resolution: saving_throw
+  save_ability: dex
+  save_success: half
+  damage: { dice: 1d6, types: [bludgeoning], upcast: { 2: 2d6, 3: 3d6, 4: 4d6, 5: 5d6 } }
+  area: { shape: sphere, size_ft: 10 }
+  range_ft: 0
+
+# um quadrado de 20 pés no chão
+entangle:
+  area: { shape: cube, size_ft: 20 }
+
+# um quadrado de 10 pés no chão
+grease:
+  area: { shape: cube, size_ft: 10 }
+
+sleep:
+  area: { shape: sphere, size_ft: 20 }

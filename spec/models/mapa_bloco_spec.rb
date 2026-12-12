@@ -2,27 +2,35 @@
 
 require 'rails_helper'
 
-# Um BLOCO do mapa da vila (L1.2; plano B3 e D5): 40×40 células, o terreno nos vértices (uma camada de bits por
-# terreno) e os objetos esparsos que moram nele (cada um em um bloco só, pelo pé).
+# Um BLOCO do mapa da vila (L1.2; o formato 2 de 10/10, o gerador v3 da J3): 40×40 células, as GRADES do mundo em base64
+# (o chão nos vértices; a zona, a água, o nível, a via e a colisão nas células) e os objetos esparsos que moram nele
+# (cada um num bloco só, pelo pé). O contrato é semântico: o vocabulário do mundo, nada da arte.
 RSpec.describe MapaBloco do
   let(:mapa) { create(:battle_map, :vila) } # 100×100: blocos de 40, 40 e 20
 
-  # uma camada de bits do tamanho certo para os vértices do bloco (todos ligados ou todos desligados)
-  def camada(colunas, linhas, ligada: true)
-    Base64.strict_encode64((ligada ? "\xFF".b : "\x00".b) * (((colunas + 1) * (linhas + 1) + 7) / 8))
+  # as grades do bloco (bc, bl), todas zeradas, com as trocas pedidas (bytes crus por grade)
+  def grades(bc = 0, bl = 0, **trocas)
+    base = MapaBloco.terreno_vazio(mapa, bc, bl)['grades']
+    base.merge(trocas.transform_keys(&:to_s).transform_values { |bytes| Base64.strict_encode64(bytes) })
   end
 
-  def bloco(bc: 0, bl: 0, terreno: { 'camadas' => {} }, objetos: [])
-    build(:mapa_bloco, battle_map: mapa, bc: bc, bl: bl, terreno: terreno, objetos: objetos)
+  def bloco(bc: 0, bl: 0, terreno: nil, objetos: [])
+    build(:mapa_bloco, battle_map: mapa, bc: bc, bl: bl, terreno: terreno || { 'grades' => grades(bc, bl) }, objetos: objetos)
   end
 
-  def arvore(col, lin, id: "arvore-#{col}-#{lin}")
-    { 'id' => id, 'tipo' => 'arvore', 'especie' => 'carvalho', 'col' => col, 'lin' => lin }
+  def erro_do_terreno(terreno, bc: 0, bl: 0)
+    b = bloco(bc: bc, bl: bl, terreno: terreno)
+    b.valid?
+    b.errors[:terreno].join
   end
 
-  def carimbo(peca, col, lin, **resto)
-    { 'id' => "carimbo-#{peca}-#{col}-#{lin}", 'tipo' => 'carimbo', 'peca' => peca, 'col' => col, 'lin' => lin }
-      .merge(resto.transform_keys(&:to_s))
+  def arvore(col, lin, id: "arvore-#{col}-#{lin}", especie: 'carvalho')
+    { 'id' => id, 'tipo' => 'arvore', 'especie' => especie, 'col' => col, 'lin' => lin }
+  end
+
+  def construcao(construcao, col, lin, **resto)
+    { 'id' => "construcao-#{construcao}-#{col}-#{lin}", 'tipo' => 'construcao', 'construcao' => construcao, 'col' => col,
+      'lin' => lin, 'colunas' => 4, 'linhas' => 3, 'bloqueia' => true }.merge(resto.transform_keys(&:to_s))
   end
 
   def erro_dos_objetos(*objetos)
@@ -31,12 +39,14 @@ RSpec.describe MapaBloco do
     b.errors[:objetos].join
   end
 
-  it 'lê o formato compartilhado com o front' do
+  it 'lê o formato compartilhado com o front (o 2)' do
+    expect(described_class::VERSAO_DO_FORMATO).to eq(2)
     expect(described_class::LADO).to eq(40)
-    expect(described_class::TERRENOS).to include('Grass', 'Water')
-    expect(described_class::TERRENOS.index('Sand')).to be < described_class::TERRENOS.index('Water')
-    expect(described_class::ESPECIES).to include('carvalho', 'pinheiro')
-    expect(described_class::PECAS).to include('ponte', 'cerca', 'montanhaGrande')
+    expect(described_class::CHAO).to include('grama', 'terra', 'agua_funda', 'rocha')
+    expect(described_class::NOMES_DAS_GRADES).to contain_exactly('chao', 'zona', 'agua', 'via', 'colisao', 'nivel')
+    expect(described_class::ESPECIES).to include('anciao', 'carvalho', 'jovem', 'pinheiro')
+    expect(described_class::VOCABULARIO.dig('construcao', 'construcao')).to include('casa', 'ponte', 'tenda')
+    expect(described_class::FALESIA).to eq(128)
   end
 
   it 'o bloco da borda é menor: as células que sobram do mapa' do
@@ -45,14 +55,9 @@ RSpec.describe MapaBloco do
     expect(bloco(bc: 2, bl: 2)).to have_attributes(colunas: 20, linhas: 20)
   end
 
-  it 'aceita o bloco vazio e o bloco com terreno e objetos' do
+  it 'aceita o bloco com as grades do tamanho certo e os objetos do seu pé' do
     expect(bloco).to be_valid
-    cheio = bloco(
-      bc: 2, bl: 2,
-      terreno: { 'camadas' => { 'Grass' => camada(20, 20), 'Water' => camada(20, 20, ligada: false) } },
-      objetos: [arvore(85, 99)],
-    )
-    expect(cheio).to be_valid
+    expect(bloco(bc: 2, bl: 2, objetos: [arvore(85, 99, especie: 'anciao')])).to be_valid
   end
 
   it 'recusa bloco fora do mapa' do
@@ -61,20 +66,34 @@ RSpec.describe MapaBloco do
   end
 
   describe 'o terreno' do
-    it 'recusa camada que não está no formato' do
-      b = bloco(terreno: { 'camadas' => { 'Lava' => camada(40, 40) } })
-      expect(b).not_to be_valid
-      expect(b.errors[:terreno].join).to include('terreno desconhecido: Lava')
+    it 'recusa o formato 1 (as camadas de bits do Terrain.xml)' do
+      expect(erro_do_terreno({ 'camadas' => { 'Grass' => 'AA==' } })).to include('grades')
     end
 
-    it 'recusa camada com o número errado de vértices' do
-      b = bloco(bc: 2, bl: 2, terreno: { 'camadas' => { 'Grass' => camada(40, 40) } })
-      expect(b).not_to be_valid
-      expect(b.errors[:terreno].join).to include('Grass')
+    it 'recusa grade que falta e grade desconhecida' do
+      expect(erro_do_terreno({ 'grades' => grades.except('via') })).to include('faltam as grades via')
+      expect(erro_do_terreno({ 'grades' => grades.merge('lava' => 'AA==') })).to include('grade desconhecida: lava')
     end
 
-    it 'recusa camada que não é base64' do
-      expect(bloco(terreno: { 'camadas' => { 'Grass' => '%%%' } })).not_to be_valid
+    it 'o chão é dos vértices e as outras grades, das células; o bloco da borda tem menos' do
+      expect(erro_do_terreno({ 'grades' => grades(chao: "\x00".b * (40 * 40)) })).to include('a grade chao deve ter 1681 bytes')
+      expect(erro_do_terreno({ 'grades' => grades(2, 2, zona: "\x00".b * (40 * 40)) }, bc: 2, bl: 2)).to include('a grade zona deve ter 400 bytes')
+    end
+
+    it 'recusa grade que não é base64' do
+      expect(erro_do_terreno({ 'grades' => grades.merge('agua' => '%%%') })).to include('a grade agua não é base64')
+    end
+
+    it 'todo código dentro do vocabulário da grade' do
+      expect(erro_do_terreno({ 'grades' => grades(chao: "\x07".b * 1681) })).to eq('')
+      expect(erro_do_terreno({ 'grades' => grades(chao: "\x08".b * 1681) })).to include('a grade chao tem o código 8')
+      expect(erro_do_terreno({ 'grades' => grades(zona: "\x09".b * 1600) })).to include('a grade zona tem o código 9')
+      expect(erro_do_terreno({ 'grades' => grades(colisao: "\x05".b * 1600) })).to include('a grade colisao tem o código 5')
+    end
+
+    it 'o nível vai de 0 a 3, com o bit da falésia' do
+      expect(erro_do_terreno({ 'grades' => grades(nivel: (3 | 128).chr.b * 1600) })).to eq('')
+      expect(erro_do_terreno({ 'grades' => grades(nivel: "\x04".b * 1600) })).to include('a grade nivel tem o valor 4')
     end
   end
 
@@ -84,38 +103,50 @@ RSpec.describe MapaBloco do
       expect(bloco(objetos: [arvore(40, 0)])).not_to be_valid
     end
 
-    it 'o carimbo mora no bloco da célula do seu pé (o canto de baixo, à esquerda da pegada)' do
-      expect(bloco(objetos: [carimbo('ponte', 39, 39, colunas: 4)])).to be_valid
-      expect(bloco(objetos: [carimbo('ponte', 39, 40)])).not_to be_valid
+    it 'a construção mora no bloco do seu pé (o canto de baixo, à esquerda da pegada)' do
+      expect(bloco(objetos: [construcao('casa', 37, 39)])).to be_valid
+      expect(bloco(objetos: [construcao('casa', 37, 40)])).not_to be_valid
     end
 
-    it 'recusa tipo desconhecido, id repetido e campo que falta' do
-      expect(bloco(objetos: [arvore(1, 1).merge('tipo' => 'dragao')])).not_to be_valid
-      expect(bloco(objetos: [arvore(1, 1, id: 'x'), arvore(2, 2, id: 'x')])).not_to be_valid
-      expect(bloco(objetos: [arvore(1, 1).except('lin')])).not_to be_valid
+    it 'recusa tipo desconhecido (o carimbo era do formato 1), id repetido e campo que falta' do
+      expect(erro_dos_objetos(arvore(1, 1).merge('tipo' => 'carimbo'))).to include('tipo desconhecido: carimbo')
+      expect(erro_dos_objetos(arvore(1, 1, id: 'x'), arvore(2, 2, id: 'x'))).to include('id repetido')
+      expect(erro_dos_objetos(arvore(1, 1).except('lin'))).to include('falta lin')
     end
 
-    it 'a árvore guarda a espécie; o desenho é da arte' do
-      expect(erro_dos_objetos(arvore(1, 1))).to eq('')
-      expect(erro_dos_objetos(arvore(1, 1).merge('especie' => 'baobá'))).to include('espécie desconhecida')
-      expect(erro_dos_objetos(arvore(1, 1).except('especie'))).to include('espécie desconhecida')
+    it 'cada tipo no vocabulário do mundo' do
+      expect(erro_dos_objetos(arvore(1, 1, especie: 'baobá'))).to include('especie fora do vocabulário')
+      expect(erro_dos_objetos({ 'id' => 'p', 'tipo' => 'pedra', 'porte' => 'enorme', 'col' => 1, 'lin' => 1 })).to include('porte fora do vocabulário')
+      expect(erro_dos_objetos({ 'id' => 'r', 'tipo' => 'recurso', 'recurso' => 'ouro', 'col' => 1, 'lin' => 1, 'raio' => 2 })).to include('recurso fora do vocabulário')
+      expect(erro_dos_objetos({ 'id' => 'b', 'tipo' => 'animal', 'especie' => 'dragao', 'col' => 1, 'lin' => 1, 'quantos' => 1, 'raio' => 3 })).to include('especie fora do vocabulário')
+      expect(erro_dos_objetos(construcao('castelo', 3, 3))).to include('construcao fora do vocabulário')
+      expect(erro_dos_objetos({ 'id' => 'l', 'tipo' => 'lugar', 'lugar' => 'cidade', 'nome' => 'X', 'col' => 1, 'lin' => 1, 'raio' => 4 })).to include('lugar fora do vocabulário')
+    end
+
+    it 'o recurso: o estoque e a regeneração a partir de 0, o minério do vocabulário' do
+      veio = { 'id' => 'v', 'tipo' => 'recurso', 'recurso' => 'veio', 'col' => 1, 'lin' => 1, 'raio' => 2, 'estoque' => 200, 'minerio' => 'ferro' }
+      expect(erro_dos_objetos(veio)).to eq('')
+      expect(erro_dos_objetos(veio.merge('estoque' => -1))).to include('estoque')
+      expect(erro_dos_objetos(veio.merge('minerio' => 'mithril'))).to include('minério fora do vocabulário')
+    end
+
+    it 'a construção: a pegada de 1 a 40, se bloqueia, a frente' do
+      expect(erro_dos_objetos(construcao('casa', 3, 3, frente: 's'))).to eq('')
+      expect(erro_dos_objetos(construcao('casa', 3, 3, colunas: 0))).to include('colunas')
+      expect(erro_dos_objetos(construcao('casa', 3, 3, linhas: 41))).to include('linhas')
+      expect(erro_dos_objetos(construcao('casa', 3, 3, bloqueia: 'sim'))).to include('bloqueia')
+      expect(erro_dos_objetos(construcao('casa', 3, 3, frente: 'cima'))).to include('frente')
+    end
+
+    it 'o lugar tem nome' do
+      lugar = { 'id' => 'lugar-ponte', 'tipo' => 'lugar', 'lugar' => 'ponte', 'nome' => 'A ponte', 'col' => 1, 'lin' => 1, 'raio' => 4 }
+      expect(erro_dos_objetos(lugar)).to eq('')
+      expect(erro_dos_objetos(lugar.merge('nome' => ''))).to include('nome')
+    end
+
+    it 'nada da arte no bloco (nenhum PNG no estado do mundo)' do
       expect(erro_dos_objetos(arvore(1, 1).merge('variante' => 'redonda'))).to include('variante é da arte')
-    end
-
-    it 'o carimbo guarda a peça do catálogo, nunca a folha nem o recorte (nenhum PNG no estado do mundo)' do
-      expect(erro_dos_objetos(carimbo('cerca', 3, 3, dy: -24))).to eq('')
-      expect(erro_dos_objetos(carimbo('dragao', 3, 3))).to include('peça fora do catálogo')
-      com_png = carimbo('ponte', 3, 3).merge('folha' => 'ponte', 'ret' => { 'x' => 96, 'y' => 0, 'w' => 96, 'h' => 77 })
-      expect(erro_dos_objetos(com_png)).to include('folha, ret é da arte')
-    end
-
-    it 'o ajuste fino fica dentro da célula, e o vão da ponte dentro de um bloco' do
-      expect(erro_dos_objetos(carimbo('tabuas', 3, 3, dx: -16))).to eq('')
-      expect(erro_dos_objetos(carimbo('tabuas', 3, 3, dx: -32))).to include('dx')
-      expect(erro_dos_objetos(carimbo('tabuas', 3, 3, dy: 1.5))).to include('dy')
-      expect(erro_dos_objetos(carimbo('ponte', 3, 3, colunas: 5))).to eq('')
-      expect(erro_dos_objetos(carimbo('ponte', 3, 3, colunas: 0))).to include('colunas')
-      expect(erro_dos_objetos(carimbo('ponte', 3, 3, colunas: 41))).to include('colunas')
+      expect(erro_dos_objetos(construcao('casa', 3, 3).merge('folha' => 'casa', 'ret' => { 'x' => 0 }))).to include('folha, ret é da arte')
     end
 
     it 'recusa mais objetos que o teto' do

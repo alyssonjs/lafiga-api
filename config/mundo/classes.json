@@ -1,0 +1,83 @@
+{
+  "_sobre": "A CLASSE do sobrevivente (R6, DD-188; `front-lafiga/src/docs/jogo/design/06-conteudo/roteiro-dos-dias.md` §12). Só 3 classes entram (catálogo = capacidade): o guerreiro, o arqueiro (patrulheiro) e o mago, do SRD 5.1 e de `.cursor/dnd-rules/classes-catalog.md`. Lido pelo servidor (Sobreviventes::Classe: a escolha, o PV do nível 1, a proficiência no ataque, o fôlego e os truques); o front recebe o catálogo pelo `GET …/vila/classe`. O nível é 1 neste lote (sem subir de nível, sem escalonamento dos truques). `dv` é o dado de vida; `armas.categorias` e `armas.tipos` são o `categoria` e o `arma` dos `props` do item (config/mundo/coleta.json): arma sem `categoria` é improvisada e ninguém soma a proficiência nela. Muda aqui, sem migration.",
+  "versao": 1,
+  "nivel_inicial": 1,
+  "classes": {
+    "fighter": {
+      "nome": "Guerreiro",
+      "papel": "o guerreiro",
+      "resumo": "Aguenta o golpe e dá o golpe: duelista com uma arma só e o fôlego de quem já viu a pior noite.",
+      "dv": 10,
+      "salvaguardas": ["str", "con"],
+      "armas": { "categorias": ["simples", "marcial"], "tipos": [] },
+      "pericias": {
+        "quantas": 2,
+        "lista": ["acrobatics", "animal-handling", "athletics", "history", "insight", "intimidation", "perception", "survival"]
+      },
+      "estilos_de_luta": ["duelismo"],
+      "estilo_padrao": "duelismo",
+      "truques": [],
+      "caracteristicas": [
+        { "id": "estilo-de-luta", "nome": "Estilo de Luta: Duelismo", "texto": "+2 no dano com uma arma corpo a corpo numa mão só e nada na outra mão." },
+        { "id": "retomar-o-folego", "nome": "Retomar o Fôlego", "texto": "Ação bônus: recupera 1d10 + nível em PV. Um uso; volta no descanso curto ou longo." }
+      ],
+      "folego": { "dado": "1d10", "usos": 1 },
+      "espacos": {}
+    },
+    "ranger": {
+      "nome": "Patrulheiro",
+      "papel": "o arqueiro",
+      "resumo": "Olho no horizonte e o arco curto na mão: acerta de longe e conhece o mato.",
+      "dv": 10,
+      "salvaguardas": ["str", "dex"],
+      "armas": { "categorias": ["simples", "marcial"], "tipos": [] },
+      "pericias": {
+        "quantas": 3,
+        "lista": ["animal-handling", "athletics", "insight", "investigation", "nature", "perception", "stealth", "survival"]
+      },
+      "estilos_de_luta": [],
+      "estilo_padrao": null,
+      "truques": [],
+      "caracteristicas": [],
+      "folego": null,
+      "espacos": { "1": {}, "2": { "1": 2 }, "3": { "1": 3 }, "5": { "1": 4, "2": 2 } }
+    },
+    "wizard": {
+      "nome": "Mago",
+      "papel": "o mago",
+      "resumo": "Frágil e curioso: dois truques à vontade e o cajado entalhado como foco arcano.",
+      "dv": 6,
+      "salvaguardas": ["int", "wis"],
+      "armas": { "categorias": [], "tipos": ["adaga", "dardo", "funda", "bordao", "besta-leve"] },
+      "pericias": {
+        "quantas": 2,
+        "lista": ["arcana", "history", "insight", "investigation", "medicine", "religion"]
+      },
+      "estilos_de_luta": [],
+      "estilo_padrao": null,
+      "truques": ["raio-de-fogo", "mao-magica"],
+      "caracteristicas": [
+        { "id": "truques", "nome": "Truques", "texto": "Raio de Fogo e Mão Mágica, à vontade (sem espaço de magia)." },
+        { "id": "foco-arcano", "nome": "Foco arcano", "texto": "O cajado entalhado serve de foco arcano (regra da casa)." }
+      ],
+      "folego": null,
+      "espacos": { "1": { "1": 2 }, "2": { "1": 3 }, "3": { "1": 4, "2": 2 }, "4": { "1": 4, "2": 3 }, "5": { "1": 4, "2": 3, "3": 2 } }
+    }
+  },
+  "truques": {
+    "raio-de-fogo": {
+      "nome": "Raio de Fogo",
+      "atributo": "int",
+      "alcance_m": 36,
+      "dano": "1d10",
+      "tipo_dano": "fogo",
+      "texto": "Ataque mágico à distância (proficiência + INT), 36 m, 1d10 de fogo. Acende a fogueira montada sem a lasca (não dá combustível)."
+    },
+    "mao-magica": {
+      "nome": "Mão Mágica",
+      "alcance_m": 9,
+      "texto": "Pega à distância (até 9 m, até do outro lado da água) um coletável do chão e o traz."
+    }
+  },
+  "celula_m": 1.5
+}

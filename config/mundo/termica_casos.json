@@ -1,0 +1,125 @@
+{
+  "_sobre": "Os casos da faixa térmica, da fogueira e do abrigo (L1.13): os MESMOS no RSpec (`spec/services/sobreviventes/termica_spec.rb`) e no front (`front-lafiga/src/jogo/regras/termica.bdd.test.ts`). A `faixa_termica` é uma CÓPIA da de `regioes/argoba.yml` (o front não lê yml): o RSpec confere que as duas são iguais.",
+  "faixa_termica": {
+    "primavera": { "dia": "amena", "noite": "fresca" },
+    "verao": { "dia": "amena", "noite": "amena" },
+    "outono": { "dia": "fresca", "noite": "fria" },
+    "inverno": { "dia": "fria", "noite": "gelada" }
+  },
+  "base": [
+    { "nome": "primavera ao meio-dia", "entrada": { "estacao": "primavera", "minuto_do_dia": 720 }, "esperado": "amena" },
+    { "nome": "primavera às 2h", "entrada": { "estacao": "primavera", "minuto_do_dia": 120 }, "esperado": "fresca" },
+    { "nome": "verão às 22h", "entrada": { "estacao": "verao", "minuto_do_dia": 1320 }, "esperado": "amena" },
+    { "nome": "outono às 2h", "entrada": { "estacao": "outono", "minuto_do_dia": 120 }, "esperado": "fria" },
+    { "nome": "inverno à meia-noite", "entrada": { "estacao": "inverno", "minuto_do_dia": 0 }, "esperado": "gelada" },
+    { "nome": "inverno ao meio-dia", "entrada": { "estacao": "inverno", "minuto_do_dia": 720 }, "esperado": "fria" },
+    { "nome": "o amanhecer da primavera, 5h em ponto: ainda a da noite", "entrada": { "estacao": "primavera", "minuto_do_dia": 300 }, "esperado": "fresca" },
+    { "nome": "o amanhecer da primavera, 5h01: já a do dia", "entrada": { "estacao": "primavera", "minuto_do_dia": 301 }, "esperado": "amena" },
+    { "nome": "o amanhecer do inverno às 4h: a da noite", "entrada": { "estacao": "inverno", "minuto_do_dia": 240 }, "esperado": "gelada" },
+    { "nome": "o amanhecer do inverno às 5h59: a do dia", "entrada": { "estacao": "inverno", "minuto_do_dia": 359 }, "esperado": "fria" },
+    { "nome": "o anoitecer do outono às 18h59: ainda a do dia", "entrada": { "estacao": "outono", "minuto_do_dia": 1139 }, "esperado": "fresca" },
+    { "nome": "o anoitecer do outono às 19h: já a da noite", "entrada": { "estacao": "outono", "minuto_do_dia": 1140 }, "esperado": "fria" },
+    { "nome": "o minuto do dia além de um dia volta ao dia (o minuto absoluto)", "entrada": { "estacao": "outono", "minuto_do_dia": 2880 }, "esperado": "fria" }
+  ],
+  "faixa": [
+    { "nome": "o §5: fim do outono, 2h, molhado (FRIA −1) + fogueira +1 + alpendre +1 = FRESCA",
+      "entrada": { "base": "fria", "fogueira": true, "abrigo_faixas": 1, "cama": false, "molhado": true, "vento_forte": false },
+      "esperado": { "base": "fria", "partes": { "fogueira": 1, "abrigo": 1, "cama": 0, "molhado": -1, "vento_forte": 0 }, "correcao": 1, "faixa": "fresca" } },
+    { "nome": "a noite de inverno na luz plena, no alpendre e na cama: GELADA +3 = AMENA",
+      "entrada": { "base": "gelada", "fogueira": true, "abrigo_faixas": 1, "cama": true, "molhado": false, "vento_forte": false },
+      "esperado": { "base": "gelada", "partes": { "fogueira": 1, "abrigo": 1, "cama": 1, "molhado": 0, "vento_forte": 0 }, "correcao": 3, "faixa": "amena" } },
+    { "nome": "a cama fora do abrigo não conta",
+      "entrada": { "base": "fria", "fogueira": false, "abrigo_faixas": 0, "cama": true, "molhado": false, "vento_forte": false },
+      "esperado": { "base": "fria", "partes": { "fogueira": 0, "abrigo": 0, "cama": 0, "molhado": 0, "vento_forte": 0 }, "correcao": 0, "faixa": "fria" } },
+    { "nome": "a fogueira na QUENTE fica na QUENTE (presa)",
+      "entrada": { "base": "quente", "fogueira": true, "abrigo_faixas": 0, "cama": false, "molhado": false, "vento_forte": false },
+      "esperado": { "base": "quente", "partes": { "fogueira": 1, "abrigo": 0, "cama": 0, "molhado": 0, "vento_forte": 0 }, "correcao": 1, "faixa": "quente" } },
+    { "nome": "molhado e no vento: FRESCA −2 = GELADA",
+      "entrada": { "base": "fresca", "fogueira": false, "abrigo_faixas": 0, "cama": false, "molhado": true, "vento_forte": true },
+      "esperado": { "base": "fresca", "partes": { "fogueira": 0, "abrigo": 0, "cama": 0, "molhado": -1, "vento_forte": -1 }, "correcao": -2, "faixa": "gelada" } },
+    { "nome": "soma antes de prender: GELADA −2 +1 (fogueira) = GELADA",
+      "entrada": { "base": "gelada", "fogueira": true, "abrigo_faixas": 0, "cama": false, "molhado": true, "vento_forte": true },
+      "esperado": { "base": "gelada", "partes": { "fogueira": 1, "abrigo": 0, "cama": 0, "molhado": -1, "vento_forte": -1 }, "correcao": -1, "faixa": "gelada" } },
+    { "nome": "a cabana +2 (o abrigo que diz quantas faixas)",
+      "entrada": { "base": "gelada", "fogueira": false, "abrigo_faixas": 2, "cama": false, "molhado": false, "vento_forte": false },
+      "esperado": { "base": "gelada", "partes": { "fogueira": 0, "abrigo": 2, "cama": 0, "molhado": 0, "vento_forte": 0 }, "correcao": 2, "faixa": "fresca" } }
+  ],
+  "luz_plena": [
+    { "nome": "na própria célula", "entrada": { "dx": 0, "dy": 0 }, "esperado": true },
+    { "nome": "4 células ao lado", "entrada": { "dx": 4, "dy": 0 }, "esperado": true },
+    { "nome": "4 células do outro lado", "entrada": { "dx": -4, "dy": 0 }, "esperado": true },
+    { "nome": "5 células ao lado", "entrada": { "dx": 5, "dy": 0 }, "esperado": false },
+    { "nome": "2 células acima (a elipse: o eixo vertical pela metade)", "entrada": { "dx": 0, "dy": 2 }, "esperado": true },
+    { "nome": "3 células acima", "entrada": { "dx": 0, "dy": -3 }, "esperado": false },
+    { "nome": "na diagonal (3, 1)", "entrada": { "dx": 3, "dy": 1 }, "esperado": true },
+    { "nome": "na diagonal (3, 2)", "entrada": { "dx": 3, "dy": 2 }, "esperado": false }
+  ],
+  "restante": [
+    { "nome": "apagada: o que ela guarda", "entrada": { "fogueira": { "acesa": false, "combustivel_min": 180 }, "minuto": 5000 }, "esperado": 180 },
+    { "nome": "acesa: até o apaga_em", "entrada": { "fogueira": { "acesa": true, "desde": 800, "combustivel_min": 200, "apaga_em": 1000 }, "minuto": 900 }, "esperado": 100 },
+    { "nome": "acesa e passada do fim: 0", "entrada": { "fogueira": { "acesa": true, "desde": 800, "combustivel_min": 200, "apaga_em": 1000 }, "minuto": 1200 }, "esperado": 0 }
+  ],
+  "acesa": [
+    { "nome": "acesa antes do fim", "entrada": { "fogueira": { "acesa": true, "apaga_em": 1000 }, "minuto": 999 }, "esperado": true },
+    { "nome": "no minuto do fim já não queima", "entrada": { "fogueira": { "acesa": true, "apaga_em": 1000 }, "minuto": 1000 }, "esperado": false },
+    { "nome": "apagada", "entrada": { "fogueira": { "acesa": false, "combustivel_min": 180 }, "minuto": 10 }, "esperado": false }
+  ],
+  "alimenta": [
+    { "nome": "vazia: 1 lenha e 2 gravetos = 3 h", "entrada": { "restante": 0, "graveto": 2, "lenha": 1 }, "esperado": { "cabe": true, "gasta": { "lenha": 1, "graveto": 2 }, "restante": 180 } },
+    { "nome": "perto do máximo: a lenha não cabe, os gravetos sim", "entrada": { "restante": 540, "graveto": 2, "lenha": 1 }, "esperado": { "cabe": true, "gasta": { "graveto": 2 }, "restante": 600 } },
+    { "nome": "cheia: nada cabe", "entrada": { "restante": 600, "graveto": 1, "lenha": 0 }, "esperado": { "cabe": false, "gasta": {}, "restante": 600 } },
+    { "nome": "10 min de folga: nem um graveto", "entrada": { "restante": 590, "graveto": 1, "lenha": 0 }, "esperado": { "cabe": false, "gasta": {}, "restante": 590 } },
+    { "nome": "só o que cabe: 4 das 10 lenhas", "entrada": { "restante": 100, "graveto": 5, "lenha": 10 }, "esperado": { "cabe": true, "gasta": { "lenha": 4 }, "restante": 580 } }
+  ],
+  "cd_para_acender": [
+    { "nome": "a lenha seca", "entrada": { "molhada": false }, "esperado": 10 },
+    { "nome": "a lenha molhada +5", "entrada": { "molhada": true }, "esperado": 15 }
+  ],
+  "molhada": [
+    { "nome": "sem coifa, na chuva fraca e apagada", "entrada": { "fogueira": { "acesa": false, "coifa": false, "combustivel_min": 180 }, "chuva": "fraca", "minuto": 600 }, "esperado": true },
+    { "nome": "com coifa, na chuva forte", "entrada": { "fogueira": { "acesa": false, "coifa": true, "combustivel_min": 180 }, "chuva": "forte", "minuto": 600 }, "esperado": false },
+    { "nome": "acesa na chuva fraca: a chama seca a lenha", "entrada": { "fogueira": { "acesa": true, "coifa": false, "apaga_em": 900 }, "chuva": "fraca", "minuto": 600 }, "esperado": false },
+    { "nome": "secando depois da chuva", "entrada": { "fogueira": { "acesa": false, "coifa": false, "molhada_ate": 700 }, "chuva": "nenhuma", "minuto": 650 }, "esperado": true },
+    { "nome": "seca no fim do prazo", "entrada": { "fogueira": { "acesa": false, "coifa": false, "molhada_ate": 700 }, "chuva": "nenhuma", "minuto": 700 }, "esperado": false }
+  ],
+  "recusa_de_acender": [
+    { "nome": "já acesa", "entrada": { "fogueira": { "acesa": true, "apaga_em": 900 }, "chuva": "nenhuma", "minuto": 600 }, "esperado": "a fogueira já está acesa" },
+    { "nome": "sem combustível", "entrada": { "fogueira": { "acesa": false, "combustivel_min": 0 }, "chuva": "nenhuma", "minuto": 600 }, "esperado": "a fogueira não tem combustível: alimente com graveto ou lenha" },
+    { "nome": "na chuva forte sem coifa", "entrada": { "fogueira": { "acesa": false, "coifa": false, "combustivel_min": 180 }, "chuva": "forte", "minuto": 600 }, "esperado": "a chuva forte apaga a fogueira sem coifa" },
+    { "nome": "na chuva forte com coifa: pode", "entrada": { "fogueira": { "acesa": false, "coifa": true, "combustivel_min": 180 }, "chuva": "forte", "minuto": 600 }, "esperado": null },
+    { "nome": "sem a lasca (DD-114): recusa antes do dado", "entrada": { "fogueira": { "acesa": false, "coifa": false, "combustivel_min": 180 }, "chuva": "nenhuma", "minuto": 600, "tem_lasca": false }, "esperado": "falta a lasca de pedra no inventário para acender" },
+    { "nome": "com a lasca: pode, pela regra de sempre", "entrada": { "fogueira": { "acesa": false, "coifa": false, "combustivel_min": 180 }, "chuva": "nenhuma", "minuto": 600, "tem_lasca": true }, "esperado": null },
+    { "nome": "sem a lasca e já acesa: o já acesa vem primeiro", "entrada": { "fogueira": { "acesa": true, "apaga_em": 900 }, "chuva": "nenhuma", "minuto": 600, "tem_lasca": false }, "esperado": "a fogueira já está acesa" }
+  ],
+  "molhado": [
+    { "nome": "na chuva, ao relento", "entrada": { "molhado_ate": null, "minuto": 100, "chuva": "fraca", "abrigado": false }, "esperado": true },
+    { "nome": "na chuva forte, no abrigo", "entrada": { "molhado_ate": null, "minuto": 100, "chuva": "forte", "abrigado": true }, "esperado": false },
+    { "nome": "sem chuva, ainda secando", "entrada": { "molhado_ate": 130, "minuto": 100, "chuva": "nenhuma", "abrigado": false }, "esperado": true },
+    { "nome": "sem chuva, já seco", "entrada": { "molhado_ate": 100, "minuto": 100, "chuva": "nenhuma", "abrigado": false }, "esperado": false }
+  ],
+  "seca": [
+    { "nome": "a chuva parou, ao ar livre: 1 h", "entrada": { "molhado_ate": null, "minuto": 100, "molhado": true, "na_chuva": false, "abrigado": false, "ao_fogo": false }, "esperado": 160 },
+    { "nome": "no abrigo: 10 min", "entrada": { "molhado_ate": null, "minuto": 100, "molhado": true, "na_chuva": true, "abrigado": true, "ao_fogo": false }, "esperado": 110 },
+    { "nome": "ao fogo: 10 min", "entrada": { "molhado_ate": 160, "minuto": 100, "molhado": true, "na_chuva": false, "abrigado": false, "ao_fogo": true }, "esperado": 110 },
+    { "nome": "ao ar, o prazo que já tinha é menor: fica", "entrada": { "molhado_ate": 130, "minuto": 100, "molhado": true, "na_chuva": false, "abrigado": false, "ao_fogo": false }, "esperado": 130 },
+    { "nome": "na chuva ao relento: não seca", "entrada": { "molhado_ate": null, "minuto": 100, "molhado": true, "na_chuva": true, "abrigado": false, "ao_fogo": true }, "esperado": null },
+    { "nome": "seco: nada muda", "entrada": { "molhado_ate": 50, "minuto": 100, "molhado": false, "na_chuva": false, "abrigado": false, "ao_fogo": false }, "esperado": 50 }
+  ],
+  "tentativa": [
+    { "nome": "10 s reais no fator 40 = 7 min de jogo", "entrada": { "fator": 40 }, "esperado": { "minutos": 7 } },
+    { "nome": "no fator 1, 1 min (o mínimo)", "entrada": { "fator": 1 }, "esperado": { "minutos": 1 } },
+    { "nome": "a janela da tentativa: 700 e 706 na mesma", "entrada": { "fator": 40, "minutos": [700, 706, 707] }, "esperado": { "minutos": 7, "janelas": [100, 100, 101] } }
+  ],
+  "descanso": [
+    { "nome": "as amostras de hora em hora, mais o fim", "entrada": { "deitado_em": 1330, "fim": 1810 }, "esperado": { "amostras": [1330, 1390, 1450, 1510, 1570, 1630, 1690, 1750, 1810] } },
+    { "nome": "a pior faixa da noite", "entrada": { "faixas": ["fresca", "fria", "amena"] }, "esperado": { "pior": "fria" } },
+    { "nome": "dormir em FRESCA: sem teste", "entrada": { "faixa": "fresca", "sucesso": null }, "esperado": { "frio": { "pede": false, "cd": null, "conta": true } } },
+    { "nome": "dormir em FRIA e falhar: o descanso não conta", "entrada": { "faixa": "fria", "sucesso": false }, "esperado": { "frio": { "pede": true, "cd": 10, "conta": false } } },
+    { "nome": "dormir em GELADA e passar: conta", "entrada": { "faixa": "gelada", "sucesso": true }, "esperado": { "frio": { "pede": true, "cd": 10, "conta": true } } }
+  ],
+  "por_do_sol": [
+    { "nome": "longe do pôr do sol", "entrada": { "minuto": 1000, "fator": 40, "fogo_dura_min": null }, "esperado": { "ativo": false, "por_do_sol_em": 1080, "faltam_min": 80, "aviso_min": 60, "fogo_dura_min": null } },
+    { "nome": "90 s reais antes (60 min de jogo no fator 40): o aviso com o fogo", "entrada": { "minuto": 1020, "fator": 40, "fogo_dura_min": 150 }, "esperado": { "ativo": true, "por_do_sol_em": 1080, "faltam_min": 60, "aviso_min": 60, "fogo_dura_min": 150 } },
+    { "nome": "às 18h já é o de amanhã", "entrada": { "minuto": 2520, "fator": 40, "fogo_dura_min": null }, "esperado": { "ativo": false, "por_do_sol_em": 3960, "faltam_min": 1440, "aviso_min": 60, "fogo_dura_min": null } }
+  ]
+}

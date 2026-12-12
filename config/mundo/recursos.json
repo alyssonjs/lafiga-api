@@ -1,0 +1,19 @@
+{
+  "_sobre": "OS RECURSOS DO MUNDO DO SERVIDOR (DD-154): os coletáveis que o servidor semeia num bloco, uma vez, quando o chão do gerador chega (Servidores::Recursos). `por_bloco`: quantos de cada coletável um bloco de 40 × 40 células todo daquela zona leva (a conta é proporcional às células da zona no bloco; a fração vira sorteio). Só em célula livre: colisão `livre`, água `seco`, via `nada`, fora da falésia e sem outro objeto. `clareira`: o mínimo num raio da entrada, para a primeira noite (tutorial-primeira-noite.md §10.1, com folga para 5 jogadores), posto quando todos os blocos do raio têm chão. Os números são PROVISÓRIOS. Subir a `versao` não ressemeia o que já foi semeado.",
+  "versao": 1,
+  "por_bloco": {
+    "moldura":     {},
+    "mata":        { "galhos_no_chao": 6, "pedras_soltas": 3, "arbusto": 6, "arbusto_de_frutas": 3, "tronco_caido": 2 },
+    "mataFechada": { "galhos_no_chao": 8, "pedras_soltas": 2, "arbusto": 4, "arbusto_de_frutas": 2, "tronco_caido": 3 },
+    "serra":       { "galhos_no_chao": 1, "pedras_soltas": 6, "arbusto": 1 },
+    "morro":       { "galhos_no_chao": 2, "pedras_soltas": 6, "arbusto": 3, "arbusto_de_frutas": 1, "tronco_caido": 0.5 },
+    "planicie":    { "galhos_no_chao": 2, "pedras_soltas": 3, "arbusto": 5, "arbusto_de_frutas": 2, "tronco_caido": 0.5 },
+    "aberto":      { "galhos_no_chao": 2, "pedras_soltas": 3, "arbusto": 5, "arbusto_de_frutas": 2, "tronco_caido": 0.5 },
+    "cultivavel":  { "galhos_no_chao": 1, "pedras_soltas": 2, "arbusto": 4, "arbusto_de_frutas": 2 },
+    "pasto":       { "galhos_no_chao": 1, "pedras_soltas": 2, "arbusto": 4, "arbusto_de_frutas": 1 }
+  },
+  "clareira": {
+    "raio": 15,
+    "minimo": { "galhos_no_chao": 12, "pedras_soltas": 7, "arbusto": 14, "arbusto_de_frutas": 8, "tronco_caido": 4 }
+  }
+}

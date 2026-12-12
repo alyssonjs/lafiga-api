@@ -64,7 +64,18 @@ RSpec.describe 'Api::V1::Player::BattleMaps camada de sessao', type: :request do
     expect(show['tokens'].map { |t| t['id'] }).to contain_exactly('obj-1')
   end
 
-  it 'schedule_id de sessao que o usuario nao le e IGNORADO (nao espia a outra mesa)' do
+  it 'o ESPECTADOR (sem personagem no grupo) ve a camada da mesa de campanha' do
+    link!(sessao_a, tokens: [heroi_a], fog: fog_grid(2))
+    map.update!(user_id: intruso.id)
+
+    body = show(schedule_id: sessao_a.id, as: intruso)
+
+    expect(body['tokens'].map { |t| t['id'] }).to contain_exactly('obj-1', 'tk-a')
+  end
+
+  it 'schedule_id de SANDBOX que o usuario nao le e IGNORADO (nao espia o teste do Mestre)' do
+    skip 'sem a coluna sandbox' unless Schedule.supports_sandbox?
+    sessao_a.update_column(:sandbox, true)
     link!(sessao_a, tokens: [heroi_a], fog: fog_grid(2))
     # `intruso` nao tem personagem no grupo nem e dono da mesa.
     map.update!(user_id: intruso.id)

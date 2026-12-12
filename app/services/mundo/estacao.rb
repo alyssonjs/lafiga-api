@@ -9,8 +9,9 @@ class Mundo
   # - A PONTE entre duas estações tem 40 dias: os últimos 30 de uma e os primeiros 10 da seguinte (decidido em 09/10, a
   #   calibrar na E0). Fora dela, a estação é estável.
   # - `de`, `para` e `passo_da_ponte` (de 1 a 40; 0 fora da ponte) são inteiros; a `mistura` (quanto do `para` já
-  #   entrou) e o `progresso` (quanto da estação já andou) são as frações deles. Cada valor do mapa (a cor da folha, a
-  #   neve…) anda na sua curva sobre a ponte (a E2).
+  #   entrou) e o `progresso` (quanto da estação já andou) são as frações deles, em `Rational` (exatas: sem ponto
+  #   flutuante no `app/services/mundo`, o D11); quem as mandar em JSON converte na borda. Cada valor do mapa (a cor da
+  #   folha, a neve…) anda na sua curva sobre a ponte (a E2).
   module Estacao
     module_function
 
@@ -28,11 +29,11 @@ class Mundo
         dia_do_ano: dia_do_ano,
         estacao: Relogio::ESTACOES[indice],
         dia_da_estacao: dia_da_estacao,
-        progresso: ja_andou / Relogio::DIAS_NA_ESTACAO.to_f,
+        progresso: Rational(ja_andou, Relogio::DIAS_NA_ESTACAO),
         de: de,
         para: para,
         passo_da_ponte: passo,
-        mistura: passo / DIAS_DA_PONTE.to_f,
+        mistura: Rational(passo, DIAS_DA_PONTE),
       }
     end
 

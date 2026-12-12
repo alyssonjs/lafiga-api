@@ -1,0 +1,77 @@
+{
+  "_sobre": "AS OFICINAS dos artesãos e o lote diário do ofício (R7, 20/10; `roteiro-dos-dias.md` §13; `trabalhadores-e-oficinas.md`). Quem lê: `Sobreviventes::Oficinas` e a agenda `lote_do_oficio` (o servidor); o front só mostra (`front-lafiga/src/jogo/regras/oficinas.ts`, conferido contra este arquivo). Só inteiros: os tempos em minutos de jogo, as porcentagens inteiras, as quantidades em unidades do inventário.",
+  "versao": 1,
+  "lote": {
+    "_sobre": "1 lote de 8 h de jogo por dia por artesão: começa às 6h (`comeca_min`), termina `duracao_min` depois. O artesão precisa da CAMA da casa dele (`cama` do morador) e de 1 unidade de comida no depósito. Um d20 + o modificador do artesão + a proficiência contra a CD; a margem (total - CD) decide o grau, e o grau a porcentagem do que sai (arredondada na metade para cima).",
+    "comeca_min": 360,
+    "duracao_min": 480,
+    "cd": 12,
+    "proficiencia": 2,
+    "comida_por_lote": 1
+  },
+  "graus": [
+    { "margem_ate": -5, "grau": "falha_grande", "pct": 25 },
+    { "margem_ate": -1, "grau": "falha", "pct": 50 },
+    { "margem_ate": 4, "grau": "sucesso", "pct": 100 },
+    { "margem_ate": 9, "grau": "bom", "pct": 125 },
+    { "margem_ate": null, "grau": "otimo", "pct": 150 }
+  ],
+  "artesaos": {
+    "tome": { "oficina": "carpintaria", "mod": 2 },
+    "ise": { "oficina": "forja_de_pedra", "mod": 3 },
+    "bruno": { "oficina": "varal_de_curtir", "mod": 2 },
+    "lia": { "oficina": "canteiro", "mod": 2 }
+  },
+  "lotes": {
+    "_sobre": "O que cada artesão faz de MATERIAL. Sem encomenda, o primeiro da lista que o depósito paga; com encomenda, o que o jogador pediu. `peles` sai do contador do Bruno (as peles da defesa, R5), não do depósito. `saem` é o rendimento no grau `sucesso` (100%).",
+    "bruno": [
+      { "produto": "couro", "entra": { "couro-cru": 1 }, "peles": 0, "saem": 1 },
+      { "produto": "gibao-de-pele", "entra": { "couro": 3 }, "peles": 2, "saem": 1 },
+      { "produto": "capa-de-pele", "entra": { "couro": 1, "fibra": 4 }, "peles": 3, "saem": 1 }
+    ],
+    "ise": [
+      { "produto": "barra-de-ferro", "entra": { "minerio-de-ferro": 2, "carvao": 1 }, "saem": 1 },
+      { "produto": "ponta-de-ferro", "entra": { "barra-de-ferro": 1 }, "saem": 5 },
+      { "produto": "espada-curta", "entra": { "barra-de-ferro": 2, "couro": 1 }, "saem": 1 },
+      { "produto": "machado-de-ferro", "entra": { "barra-de-ferro": 2, "lenha": 1 }, "saem": 1 }
+    ]
+  },
+  "obras": {
+    "_sobre": "O que o Tomé ERGUE no lugar que o jogador marcou (a encomenda leva col, lin e rumo). O teste precisa de margem >= 0; senão a obra não sai e o material volta ao depósito (o dia seguinte tenta de novo). `depois_da_defesa`: só depois da 1ª defesa (`primeira_defesa_em`, o dia 10).",
+    "casa_pequena": { "entra": { "lenha": 12, "estaca-de-madeira": 4, "corda-de-fibra": 2 }, "evento": "casa_erguida" },
+    "palicada_reforcada": { "entra": { "estaca-de-madeira": 6, "corda-de-fibra": 1 }, "depois_da_defesa": true, "evento": "palicada_reforcada_erguida" },
+    "torre_da_palicada": { "entra": { "lenha": 10, "estaca-de-madeira": 6, "corda-de-fibra": 3, "pedra": 4 }, "depois_da_defesa": true, "evento": "torre_erguida" }
+  },
+  "horta": {
+    "_sobre": "A horta (DD-186): os jogadores CAVAM com a pá até 4 canteiros dentro da vila, a até `raio_da_agua` células de água. A Lia (R8) planta no lote dela; a colheita sai `colhe_dias` dias de jogo depois, `rende_base` espigas por canteiro no grau `sucesso`.",
+    "maximo": 4,
+    "raio_da_agua": 8,
+    "chao": ["grama", "terra", "lavrada"],
+    "ferramenta": "pa-de-pedra",
+    "colhe_min": 4320,
+    "rende_base": 2,
+    "colheita": "espiga-de-trigo",
+    "recusa_longe_da_agua": "o canteiro pede água por perto",
+    "recusa_ferramenta": "precisa de pá"
+  },
+  "argila": {
+    "_sobre": "A argila do riacho: a pá, num chão de terra ou lavrada na BEIRA da água (a mesma beira de beber, 2 células), dá argila no lugar da terra. A forja de pedra pede argila.",
+    "item": "argila",
+    "chao": ["terra", "lavrada"]
+  },
+  "veios": {
+    "_sobre": "O veio de ferro (peça `veio_de_ferro`, 2x2): o servidor põe `quantos` perto da vila, de forma determinística pela semente do mapa (`veios-de-ferro-v1`), numa coroa entre `de` e `ate` células do centro da vila. A picareta extrai (FOR + Atletismo, CD da extração do `coleta.json`) 1 a 3 minérios; o veio tem `estoque` e esgota.",
+    "quantos": 3,
+    "de": 22,
+    "ate": 45,
+    "estoque": 12,
+    "ferramenta": "picareta-de-pedra",
+    "recusa_ferramenta": "precisa de picareta",
+    "minerio": "minerio-de-ferro",
+    "rende": [1, 3]
+  },
+  "deposito": {
+    "_sobre": "O depósito é do mapa (`vila_da_coluna['deposito']`): o jogador deixa e retira itens dentro do raio da vila. A peça `deposito` (arte pronta) fica para depois.",
+    "feitos_guardados": 12
+  }
+}

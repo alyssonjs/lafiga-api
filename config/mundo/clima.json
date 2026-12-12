@@ -1,0 +1,36 @@
+{
+  "_sobre": "O CLIMA pela semente e pela estação (L1.9; `sobrevivencia.md` §4.13 e §4.14, DD-12, DD-35, DD-69). Quem lê: `Mundo::Clima` (o servidor, a regra pura), `Mundo::Agenda::Clima` (marca os episódios na agenda) e `front-lafiga/src/jogo/regras/clima.ts` (o espelho), pelos casos de `clima_casos.json`. O DIA DO CLIMA vai das 4h às 4h (a virada do dia, §4.15): nenhum episódio passa da janela. Os dados são 10d100 da fonte `hmac`, um rolo por semente e por dia. As chances são em % e andam pela ponte da estação (`Mundo::Estacao`, 40 dias), em inteiros. ⚠️ Os números são PLACEHOLDER de Argoba (a floresta temperada), a calibrar no playtest do L1.15. Mudou a saída de uma semente → sobe a `versao`.",
+  "versao": 1,
+  "regiao": "argoba",
+  "bioma": "floresta",
+  "janela": { "inicio_min": 240, "duracao_min": 1440 },
+  "dados": { "expressao": "10d100", "quantos": 10, "lados": 100 },
+  "dias_da_ponte": 40,
+  "_sobre_estacoes": "por estação: `chuva` = a chance de o dia ter chuva; `forte` = a chance de a chuva ser forte; `segunda` = a chance de uma segunda chuva depois da primeira; `vento` = a chance de vento forte com a chuva fraca, com a forte (forte + vento = tempestade) e no dia sem chuva (a ventania)",
+  "estacoes": {
+    "primavera": { "chuva": 45, "forte": 25, "segunda": 25, "vento": { "fraca": 10, "forte": 40, "sem_chuva": 10 } },
+    "verao": { "chuva": 30, "forte": 45, "segunda": 15, "vento": { "fraca": 5, "forte": 50, "sem_chuva": 5 } },
+    "outono": { "chuva": 55, "forte": 30, "segunda": 30, "vento": { "fraca": 15, "forte": 50, "sem_chuva": 20 } },
+    "inverno": { "chuva": 40, "forte": 20, "segunda": 20, "vento": { "fraca": 20, "forte": 45, "sem_chuva": 25 } }
+  },
+  "_sobre_degraus": "o início anda de 15 em 15 min pela janela; a duração e o intervalo, de 30 em 30 min, entre o mínimo e o máximo; o episódio que a janela corta para menos de `minimo_min` não entra",
+  "passo_min": { "inicio": 15, "duracao": 30 },
+  "duracao_min": { "fraca": [60, 360], "forte": [30, 180], "sem_chuva": [60, 240] },
+  "intervalo_min": [60, 480],
+  "minimo_min": 30,
+  "_sobre_primeira_noite": "DD-12: a noite da chegada é fria e chove — no dia do clima da chegada, uma só chuva fraca que começa entre 19h e 21h (minuto do dia) e dura de 4 h a 7 h, sem vento (a base FRIA do outono + o molhado −1 = GELADA fora do fogo e do abrigo)",
+  "primeira_noite": { "chuva": "fraca", "vento_forte": false, "inicio": [1140, 1260], "duracao": [240, 420] },
+  "_sobre_tarefas": "O que as tarefas da vila (L2.x) leem; ninguém consome ainda. RC-19/DD-35: nenhum +X na CD (`mod_cd` 0) e o rendimento do lote igual (100 %, PLACEHOLDER do L2.0). Os efeitos são os do DMG p. 110: a chuva forte (heavy precipitation) dá desvantagem em Percepção pela visão e apaga chamas abertas; o vento forte, desvantagem em ataques à distância e em Percepção pela audição. A desvantagem no TRABALHO só no clima severo e só Depois (DD-35): `desvantagem_no_trabalho_no_severo` fica false no MVP. A exposição é do posto da tarefa (a bigorna ao ar livre é `ao_ar_livre`; a ferraria, `coberto`), não da profissão.",
+  "tarefas": {
+    "exposicoes": ["ao_ar_livre", "coberto"],
+    "mod_cd": 0,
+    "rendimento_pct": 100,
+    "severo": ["tempestade"],
+    "desvantagem_no_trabalho_no_severo": false,
+    "efeitos": {
+      "chuva_fraca": { "molha": true, "apaga_chama_exposta": false, "desvantagem": [] },
+      "chuva_forte": { "molha": true, "apaga_chama_exposta": true, "desvantagem": ["percepcao_visao"] },
+      "vento_forte": { "molha": false, "apaga_chama_exposta": false, "desvantagem": ["ataque_a_distancia", "percepcao_audicao"] }
+    }
+  }
+}

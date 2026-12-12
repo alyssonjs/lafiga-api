@@ -1,0 +1,26 @@
+{
+  "_sobre": "Os casos do BÔNUS de atributo do antecedente (DD-116, o PHB 2024): os MESMOS no RSpec (`spec/services/sobreviventes/antecedente_spec.rb`) e no front (`front-lafiga/src/jogo/regras/antecedente.bdd.test.ts`). A `base` é o que o jogador pôs (a matriz padrão; o teto se testa com uma base fora dela, só na conta pura). O `erro` é o texto do 422 do servidor.",
+  "bonus": [
+    { "nome": "o Soldado +2/+1 entre os 3 dele (FOR, CON)",
+      "entrada": { "antecedente": "soldier", "modo": "2-1", "atributos": ["str", "con"], "base": { "str": 15, "dex": 14, "con": 13, "int": 12, "wis": 10, "cha": 8 } },
+      "esperado": { "bonus": { "str": 2, "con": 1 }, "atributos": { "str": 17, "dex": 14, "con": 14, "int": 12, "wis": 10, "cha": 8 } } },
+    { "nome": "o Soldado +1/+1/+1 nos 3 dele",
+      "entrada": { "antecedente": "soldier", "modo": "1-1-1", "atributos": ["con", "str", "dex"], "base": { "str": 15, "dex": 14, "con": 13, "int": 12, "wis": 10, "cha": 8 } },
+      "esperado": { "bonus": { "con": 1, "str": 1, "dex": 1 }, "atributos": { "str": 16, "dex": 15, "con": 14, "int": 12, "wis": 10, "cha": 8 } } },
+    { "nome": "o Soldado não aumenta SAB (fora da tríade do 2024)",
+      "entrada": { "antecedente": "soldier", "modo": "2-1", "atributos": ["wis", "str"], "base": { "str": 15, "dex": 14, "con": 13, "int": 12, "wis": 10, "cha": 8 } },
+      "esperado": { "erro": "o antecedente soldier só aumenta str, dex, con" } },
+    { "nome": "o Forasteiro (livro antigo) escolhe quaisquer 2: SAB +2, CAR +1",
+      "entrada": { "antecedente": "outlander", "modo": "2-1", "atributos": ["wis", "cha"], "base": { "str": 15, "dex": 14, "con": 13, "int": 12, "wis": 10, "cha": 8 } },
+      "esperado": { "bonus": { "wis": 2, "cha": 1 }, "atributos": { "str": 15, "dex": 14, "con": 13, "int": 12, "wis": 12, "cha": 9 } } },
+    { "nome": "o +1/+1/+1 pede 3 atributos diferentes",
+      "entrada": { "antecedente": "outlander", "modo": "1-1-1", "atributos": ["wis", "wis", "cha"], "base": { "str": 15, "dex": 14, "con": 13, "int": 12, "wis": 10, "cha": 8 } },
+      "esperado": { "erro": "o bônus 1-1-1 pede 3 atributos diferentes" } },
+    { "nome": "o modo é 2-1 ou 1-1-1",
+      "entrada": { "antecedente": "urchin", "modo": "3", "atributos": ["dex"], "base": { "str": 15, "dex": 14, "con": 13, "int": 12, "wis": 10, "cha": 8 } },
+      "esperado": { "erro": "o bônus é 2-1 ou 1-1-1" } },
+    { "nome": "o teto 20: SAB 19 + 2 recusa",
+      "entrada": { "antecedente": "hermit", "modo": "2-1", "atributos": ["wis", "con"], "base": { "str": 8, "dex": 10, "con": 12, "int": 13, "wis": 19, "cha": 14 } },
+      "esperado": { "erro": "o bônus passa de 20 em wis" } }
+  ]
+}

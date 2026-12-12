@@ -143,6 +143,18 @@ reflexive_skin:
   recharge: short
 mystic_master:
   recharge: long
+mystic_arcanum_lv6:
+  recharge: long
+  classes: [warlock]
+mystic_arcanum_lv7:
+  recharge: long
+  classes: [warlock]
+mystic_arcanum_lv8:
+  recharge: long
+  classes: [warlock]
+mystic_arcanum_lv9:
+  recharge: long
+  classes: [warlock]
 fey_presence:
   recharge: short
 misty_escape:

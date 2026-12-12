@@ -1,0 +1,95 @@
+{
+  "_sobre": "Os casos da saúde e da morte (L1.14; sobrevivencia.md §4.7 e §4.8; o PHB cap. 9; RC-15), os mesmos no RSpec (spec/services/sobreviventes/saude_spec.rb, Sobreviventes::Saude) e no Vitest (front-lafiga/src/jogo/regras/saude.bdd.test.ts). Fica em config/ porque o contêiner do front só enxerga api/config (/api-canonical). O dado vem fixo (o natural); a exaustão tira 2 de todo d20 por nível (RC-15). As horas estão em UTC, com milissegundos.",
+  "contra_a_morte": [
+    { "nome": "10 natural passa", "entrada": { "sucessos": 0, "falhas": 0, "exaustao": 0, "natural": 10 },
+      "esperado": { "total": 10, "sucesso": true, "sucessos": 1, "falhas": 0, "desfecho": "segue" } },
+    { "nome": "9 natural falha", "entrada": { "sucessos": 1, "falhas": 0, "exaustao": 0, "natural": 9 },
+      "esperado": { "total": 9, "sucesso": false, "sucessos": 1, "falhas": 1, "desfecho": "segue" } },
+    { "nome": "o terceiro sucesso estabiliza e zera os contadores", "entrada": { "sucessos": 2, "falhas": 2, "exaustao": 0, "natural": 15 },
+      "esperado": { "total": 15, "sucesso": true, "sucessos": 0, "falhas": 0, "desfecho": "estabiliza" } },
+    { "nome": "a terceira falha mata", "entrada": { "sucessos": 2, "falhas": 2, "exaustao": 0, "natural": 4 },
+      "esperado": { "total": 4, "sucesso": false, "sucessos": 2, "falhas": 3, "desfecho": "morre" } },
+    { "nome": "o 1 natural vale duas falhas", "entrada": { "sucessos": 0, "falhas": 0, "exaustao": 0, "natural": 1 },
+      "esperado": { "total": 1, "sucesso": false, "sucessos": 0, "falhas": 2, "desfecho": "segue" } },
+    { "nome": "o 1 natural com uma falha já mata (as falhas param em 3)", "entrada": { "sucessos": 0, "falhas": 2, "exaustao": 0, "natural": 1 },
+      "esperado": { "total": 1, "sucesso": false, "sucessos": 0, "falhas": 3, "desfecho": "morre" } },
+    { "nome": "o 20 natural acorda com 1 PV e zera os contadores", "entrada": { "sucessos": 1, "falhas": 2, "exaustao": 0, "natural": 20 },
+      "esperado": { "total": 20, "sucesso": true, "sucessos": 0, "falhas": 0, "desfecho": "acorda" } },
+    { "nome": "a exaustão 2 tira 4: o 13 natural vira 9 e falha", "entrada": { "sucessos": 0, "falhas": 0, "exaustao": 2, "natural": 13 },
+      "esperado": { "total": 9, "sucesso": false, "sucessos": 0, "falhas": 1, "desfecho": "segue" } },
+    { "nome": "a exaustão 2: o 14 natural vira 10 e passa", "entrada": { "sucessos": 0, "falhas": 0, "exaustao": 2, "natural": 14 },
+      "esperado": { "total": 10, "sucesso": true, "sucessos": 1, "falhas": 0, "desfecho": "segue" } },
+    { "nome": "a exaustão 5 tira 10: só o 20 natural salva", "entrada": { "sucessos": 0, "falhas": 0, "exaustao": 5, "natural": 19 },
+      "esperado": { "total": 9, "sucesso": false, "sucessos": 0, "falhas": 1, "desfecho": "segue" } },
+    { "nome": "a exaustão 5 e o 20 natural: acorda", "entrada": { "sucessos": 0, "falhas": 1, "exaustao": 5, "natural": 20 },
+      "esperado": { "total": 10, "sucesso": true, "sucessos": 0, "falhas": 0, "desfecho": "acorda" } }
+  ],
+  "dano": [
+    { "nome": "o dano menor que o PV fere", "entrada": { "pv": 8, "pv_max": 8, "falhas": 0, "estabilizado": false, "dano": 3, "critico": false },
+      "esperado": { "pv": 5, "falhas": 0, "estabilizado": false, "desfecho": "fere" } },
+    { "nome": "o dano igual ao PV derruba", "entrada": { "pv": 5, "pv_max": 8, "falhas": 0, "estabilizado": false, "dano": 5, "critico": false },
+      "esperado": { "pv": 0, "falhas": 0, "estabilizado": false, "desfecho": "cai" } },
+    { "nome": "a sobra menor que o PV máximo derruba", "entrada": { "pv": 5, "pv_max": 8, "falhas": 0, "estabilizado": false, "dano": 12, "critico": false },
+      "esperado": { "pv": 0, "falhas": 0, "estabilizado": false, "desfecho": "cai" } },
+    { "nome": "a sobra igual ao PV máximo mata na hora (o dano maciço)", "entrada": { "pv": 5, "pv_max": 8, "falhas": 0, "estabilizado": false, "dano": 13, "critico": false },
+      "esperado": { "pv": 0, "falhas": 0, "estabilizado": false, "desfecho": "morre" } },
+    { "nome": "caído, o dano soma uma falha", "entrada": { "pv": 0, "pv_max": 8, "falhas": 1, "estabilizado": false, "dano": 2, "critico": false },
+      "esperado": { "pv": 0, "falhas": 2, "estabilizado": false, "desfecho": "piora" } },
+    { "nome": "caído, o crítico soma duas falhas", "entrada": { "pv": 0, "pv_max": 8, "falhas": 0, "estabilizado": false, "dano": 2, "critico": true },
+      "esperado": { "pv": 0, "falhas": 2, "estabilizado": false, "desfecho": "piora" } },
+    { "nome": "caído com duas falhas, o dano mata", "entrada": { "pv": 0, "pv_max": 8, "falhas": 2, "estabilizado": false, "dano": 1, "critico": false },
+      "esperado": { "pv": 0, "falhas": 3, "estabilizado": false, "desfecho": "morre" } },
+    { "nome": "estabilizado, o dano tira a estabilidade e soma uma falha", "entrada": { "pv": 0, "pv_max": 8, "falhas": 0, "estabilizado": true, "dano": 1, "critico": false },
+      "esperado": { "pv": 0, "falhas": 1, "estabilizado": false, "desfecho": "piora" } },
+    { "nome": "caído, o dano do tamanho do PV máximo mata", "entrada": { "pv": 0, "pv_max": 8, "falhas": 0, "estabilizado": true, "dano": 8, "critico": false },
+      "esperado": { "pv": 0, "falhas": 0, "estabilizado": false, "desfecho": "morre" } },
+    { "nome": "o dano 0 não muda nada", "entrada": { "pv": 0, "pv_max": 8, "falhas": 1, "estabilizado": true, "dano": 0, "critico": false },
+      "esperado": { "pv": 0, "falhas": 1, "estabilizado": true, "desfecho": "nada" } }
+  ],
+  "cura": [
+    { "nome": "a cura soma, até o máximo", "entrada": { "pv": 3, "pv_max": 8, "cura": 10 }, "esperado": { "pv": 8, "acorda": false } },
+    { "nome": "a cura do caído o acorda", "entrada": { "pv": 0, "pv_max": 8, "cura": 2 }, "esperado": { "pv": 2, "acorda": true } },
+    { "nome": "a cura 0 não acorda", "entrada": { "pv": 0, "pv_max": 8, "cura": 0 }, "esperado": { "pv": 0, "acorda": false } }
+  ],
+  "volta": [
+    { "nome": "volta com +1 de exaustão e os PV cheios", "entrada": { "exaustao": 0, "pv_max": 9 }, "esperado": { "exaustao": 1, "pv": 9 } },
+    { "nome": "a exaustão 4 volta 5", "entrada": { "exaustao": 4, "pv_max": 8 }, "esperado": { "exaustao": 5, "pv": 8 } },
+    { "nome": "a exaustão 5 fica 5 (o máximo ao voltar)", "entrada": { "exaustao": 5, "pv_max": 8 }, "esperado": { "exaustao": 5, "pv": 8 } },
+    { "nome": "quem morreu de exaustão 6 volta com 5", "entrada": { "exaustao": 6, "pv_max": 8 }, "esperado": { "exaustao": 5, "pv": 8 } }
+  ],
+  "descanso_curto": [
+    { "nome": "um dado de vida: 1d8 + CON", "entrada": { "pv": 2, "pv_max": 9, "dados_de_vida": 1, "mod_con": 1, "naturais": [4] },
+      "esperado": { "pv": 7, "dados_de_vida": 0, "curas": [5] } },
+    { "nome": "a cura para no máximo", "entrada": { "pv": 6, "pv_max": 9, "dados_de_vida": 1, "mod_con": 1, "naturais": [8] },
+      "esperado": { "pv": 9, "dados_de_vida": 0, "curas": [9] } },
+    { "nome": "o CON negativo não tira PV (no mínimo 0)", "entrada": { "pv": 3, "pv_max": 7, "dados_de_vida": 1, "mod_con": -1, "naturais": [1] },
+      "esperado": { "pv": 3, "dados_de_vida": 0, "curas": [0] } },
+    { "nome": "sem dado de vida, nada", "entrada": { "pv": 3, "pv_max": 8, "dados_de_vida": 0, "mod_con": 0, "naturais": [6] },
+      "esperado": { "pv": 3, "dados_de_vida": 0, "curas": [] } },
+    { "nome": "gasta um por vez e para quando enche", "entrada": { "pv": 1, "pv_max": 8, "dados_de_vida": 3, "mod_con": 0, "naturais": [5, 6, 2] },
+      "esperado": { "pv": 8, "dados_de_vida": 1, "curas": [5, 6] } }
+  ],
+  "cadencia": [
+    { "nome": "o turno de 6 s reais no fator 40 são 4 min de jogo", "entrada": { "segundos_reais": 6, "fator": 40 }, "minutos": 4 },
+    { "nome": "a volta em 30 s reais no fator 40 são 20 min de jogo", "entrada": { "segundos_reais": 30, "fator": 40 }, "minutos": 20 },
+    { "nome": "arredonda para cima: 6 s no fator 25 são 3 min (2,5)", "entrada": { "segundos_reais": 6, "fator": 25 }, "minutos": 3 },
+    { "nome": "no mínimo 1 min de jogo: 6 s no fator 1", "entrada": { "segundos_reais": 6, "fator": 1 }, "minutos": 1 },
+    { "nome": "o fator 360 do dev: 6 s são 36 min", "entrada": { "segundos_reais": 6, "fator": 360 }, "minutos": 36 }
+  ],
+  "online": [
+    { "nome": "30 s sem cruzar o minuto não contam", "entrada": { "anterior": "2026-10-14T12:00:10.000Z", "agora": "2026-10-14T12:00:40.000Z", "janela_s": 120 }, "minutos": 0 },
+    { "nome": "cruzar a virada do minuto conta 1", "entrada": { "anterior": "2026-10-14T12:00:50.000Z", "agora": "2026-10-14T12:01:20.000Z", "janela_s": 120 }, "minutos": 1 },
+    { "nome": "dentro da janela, cada virada de minuto conta", "entrada": { "anterior": "2026-10-14T12:00:59.999Z", "agora": "2026-10-14T12:02:00.000Z", "janela_s": 120 }, "minutos": 2 },
+    { "nome": "um buraco maior que a janela é offline: não conta", "entrada": { "anterior": "2026-10-14T12:00:00.000Z", "agora": "2026-10-14T12:05:00.000Z", "janela_s": 120 }, "minutos": 0 },
+    { "nome": "sem batimento anterior, não conta", "entrada": { "anterior": null, "agora": "2026-10-14T12:05:00.000Z", "janela_s": 120 }, "minutos": 0 },
+    { "nome": "o relógio que volta não conta", "entrada": { "anterior": "2026-10-14T12:05:00.000Z", "agora": "2026-10-14T12:04:00.000Z", "janela_s": 120 }, "minutos": 0 }
+  ],
+  "medicina": [
+    { "nome": "SAB 13 (+1), proficiente (+2), 7 natural: 10 passa", "entrada": { "natural": 7, "mod_sab": 1, "proficiente": true, "proficiencia": 2, "exaustao": 0 },
+      "esperado": { "total": 10, "sucesso": true } },
+    { "nome": "SAB 13 (+1), leigo, 8 natural: 9 falha", "entrada": { "natural": 8, "mod_sab": 1, "proficiente": false, "proficiencia": 2, "exaustao": 0 },
+      "esperado": { "total": 9, "sucesso": false } },
+    { "nome": "a exaustão 1 do ajudante tira 2", "entrada": { "natural": 9, "mod_sab": 1, "proficiente": true, "proficiencia": 2, "exaustao": 1 },
+      "esperado": { "total": 10, "sucesso": true } }
+  ]
+}

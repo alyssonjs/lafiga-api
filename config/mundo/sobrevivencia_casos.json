@@ -1,0 +1,220 @@
+{
+  "_sobre": "Os casos das necessidades e da exaustão (L1.11; sobrevivencia.md §4.2–§4.6, §4.15, §5 e §7; RC-11, RC-15, RC-16), os mesmos no RSpec (spec/services/sobreviventes/necessidades_spec.rb, Sobreviventes::Necessidades) e no Vitest (front-lafiga/src/jogo/regras/necessidades.bdd.test.ts). Fica em config/ porque o contêiner do front só enxerga api/config (/api-canonical). O dado vem fixo: o `natural` (ou os `naturais` da vantagem) por tipo de teste. As horas reais estão em milissegundos inteiros; os minutos são de jogo (1440 por dia; a virada às 4h = minuto 240 do dia).",
+  "exaustao": [
+    { "nome": "sem exaustão nada tira", "entrada": { "exaustao": 0, "base_ft": 30 }, "esperado": { "penalidade_d20": 0, "deslocamento_ft": 30 } },
+    { "nome": "o nível 1 tira 2 do d20 e 5 pés", "entrada": { "exaustao": 1, "base_ft": 30 }, "esperado": { "penalidade_d20": -2, "deslocamento_ft": 25 } },
+    { "nome": "o nível 5 tira 10 e 25 pés", "entrada": { "exaustao": 5, "base_ft": 30 }, "esperado": { "penalidade_d20": -10, "deslocamento_ft": 5 } },
+    { "nome": "o deslocamento não fica negativo", "entrada": { "exaustao": 6, "base_ft": 25 }, "esperado": { "penalidade_d20": -12, "deslocamento_ft": 0 } }
+  ],
+  "prende_exaustao": [
+    { "nome": "abaixo de zero fica 0", "entrada": { "nivel": -1 }, "esperado": 0 },
+    { "nome": "no meio fica", "entrada": { "nivel": 3 }, "esperado": 3 },
+    { "nome": "acima de 6 fica 6", "entrada": { "nivel": 8 }, "esperado": 6 }
+  ],
+  "salvaguarda": [
+    { "nome": "15 natural contra a CD 15 passa", "entrada": { "naturais": [15], "mod": 0, "exaustao": 0, "cd": 15, "vantagem": "normal" },
+      "esperado": { "natural": 15, "total": 15, "sucesso": true } },
+    { "nome": "a exaustão 1 tira 2: 12 vira 10 e falha a CD 15", "entrada": { "naturais": [12], "mod": 0, "exaustao": 1, "cd": 15, "vantagem": "normal" },
+      "esperado": { "natural": 12, "total": 10, "sucesso": false } },
+    { "nome": "a vantagem fica com o maior", "entrada": { "naturais": [4, 17], "mod": -1, "exaustao": 0, "cd": 10, "vantagem": "vantagem" },
+      "esperado": { "natural": 17, "total": 16, "sucesso": true } },
+    { "nome": "a desvantagem fica com o menor", "entrada": { "naturais": [4, 17], "mod": -1, "exaustao": 0, "cd": 10, "vantagem": "desvantagem" },
+      "esperado": { "natural": 4, "total": 3, "sucesso": false } }
+  ],
+  "limite_da_fome": [
+    { "nome": "CON 8 (−1): 2 dias, limite 4 (o exemplo do §5)", "entrada": { "con": 8 }, "esperado": 4 },
+    { "nome": "CON 10: 3 dias, limite 6", "entrada": { "con": 10 }, "esperado": 6 },
+    { "nome": "CON 16 (+3): 6 dias, limite 12", "entrada": { "con": 16 }, "esperado": 12 },
+    { "nome": "CON 3 (−4): o mínimo de 1 dia, limite 2", "entrada": { "con": 3 }, "esperado": 2 }
+  ],
+  "comida": [
+    { "nome": "a ração inteira zera", "entrada": { "meios_dias": 5, "comida_g": 500, "con": 10, "cobra": true }, "esperado": { "meios_dias": 0, "limite": 6, "exaustao": 0 } },
+    { "nome": "a meia ração soma 1", "entrada": { "meios_dias": 0, "comida_g": 250, "con": 10, "cobra": true }, "esperado": { "meios_dias": 1, "limite": 6, "exaustao": 0 } },
+    { "nome": "menos que a meia conta como nenhuma: soma 2", "entrada": { "meios_dias": 0, "comida_g": 249, "con": 10, "cobra": true }, "esperado": { "meios_dias": 2, "limite": 6, "exaustao": 0 } },
+    { "nome": "chegar ao limite ainda não cobra", "entrada": { "meios_dias": 4, "comida_g": 0, "con": 10, "cobra": true }, "esperado": { "meios_dias": 6, "limite": 6, "exaustao": 0 } },
+    { "nome": "passar do limite: +1", "entrada": { "meios_dias": 6, "comida_g": 0, "con": 10, "cobra": true }, "esperado": { "meios_dias": 8, "limite": 6, "exaustao": 1 } },
+    { "nome": "o offline: a fome anda até o limite e para", "entrada": { "meios_dias": 6, "comida_g": 0, "con": 10, "cobra": false }, "esperado": { "meios_dias": 6, "limite": 6, "exaustao": 0 } },
+    { "nome": "o offline abaixo do limite anda", "entrada": { "meios_dias": 2, "comida_g": 0, "con": 10, "cobra": false }, "esperado": { "meios_dias": 4, "limite": 6, "exaustao": 0 } },
+    { "nome": "o offline acima do limite (de antes) não sobe nem desce", "entrada": { "meios_dias": 8, "comida_g": 0, "con": 10, "cobra": false }, "esperado": { "meios_dias": 8, "limite": 6, "exaustao": 0 } },
+    { "nome": "o offline que comeu a ração zera", "entrada": { "meios_dias": 8, "comida_g": 500, "con": 10, "cobra": false }, "esperado": { "meios_dias": 0, "limite": 6, "exaustao": 0 } }
+  ],
+  "fome_em_sequencia": [
+    { "nome": "CON 8, três viradas sem comer: 2, 4, 6 → cobra na terceira (o exemplo do §5)", "con": 8,
+      "dias": [{ "comida_g": 0, "cobra": true }, { "comida_g": 0, "cobra": true }, { "comida_g": 0, "cobra": true }],
+      "esperado": [{ "meios_dias": 2, "exaustao": 0 }, { "meios_dias": 4, "exaustao": 0 }, { "meios_dias": 6, "exaustao": 1 }] },
+    { "nome": "CON 10: 2, 4, 6 não cobram; a quarta cobra", "con": 10,
+      "dias": [{ "comida_g": 0, "cobra": true }, { "comida_g": 0, "cobra": true }, { "comida_g": 0, "cobra": true }, { "comida_g": 0, "cobra": true }],
+      "esperado": [{ "meios_dias": 2, "exaustao": 0 }, { "meios_dias": 4, "exaustao": 0 }, { "meios_dias": 6, "exaustao": 0 }, { "meios_dias": 8, "exaustao": 1 }] },
+    { "nome": "CON 10 offline quatro dias: para no limite; a volta online sem comer cobra", "con": 10,
+      "dias": [{ "comida_g": 0, "cobra": false }, { "comida_g": 0, "cobra": false }, { "comida_g": 0, "cobra": false }, { "comida_g": 0, "cobra": false }, { "comida_g": 0, "cobra": true }],
+      "esperado": [{ "meios_dias": 2, "exaustao": 0 }, { "meios_dias": 4, "exaustao": 0 }, { "meios_dias": 6, "exaustao": 0 }, { "meios_dias": 6, "exaustao": 0 }, { "meios_dias": 8, "exaustao": 1 }] },
+    { "nome": "CON 8 a meia ração: um meio-dia por virada, cobra na quinta", "con": 8,
+      "dias": [{ "comida_g": 250, "cobra": true }, { "comida_g": 250, "cobra": true }, { "comida_g": 250, "cobra": true }, { "comida_g": 250, "cobra": true }, { "comida_g": 250, "cobra": true }],
+      "esperado": [{ "meios_dias": 1, "exaustao": 0 }, { "meios_dias": 2, "exaustao": 0 }, { "meios_dias": 3, "exaustao": 0 }, { "meios_dias": 4, "exaustao": 0 }, { "meios_dias": 5, "exaustao": 1 }] },
+    { "nome": "CON 10 passou do limite e comeu a ração: zera e para de cobrar", "con": 10,
+      "dias": [{ "comida_g": 0, "cobra": true }, { "comida_g": 0, "cobra": true }, { "comida_g": 0, "cobra": true }, { "comida_g": 0, "cobra": true }, { "comida_g": 500, "cobra": true }],
+      "esperado": [{ "meios_dias": 2, "exaustao": 0 }, { "meios_dias": 4, "exaustao": 0 }, { "meios_dias": 6, "exaustao": 0 }, { "meios_dias": 8, "exaustao": 1 }, { "meios_dias": 0, "exaustao": 0 }] }
+  ],
+  "sede": [
+    { "nome": "3 L: nada", "entrada": { "agua_ml": 3000, "exaustao": 0, "sucesso": null, "cobra": true }, "esperado": { "pede": "nada", "cd": null, "exaustao": 0 } },
+    { "nome": "1,5 L pede o teste; passou, nada", "entrada": { "agua_ml": 1500, "exaustao": 0, "sucesso": true, "cobra": true }, "esperado": { "pede": "teste", "cd": 15, "exaustao": 0 } },
+    { "nome": "2,999 L pede o teste; falhou, +1", "entrada": { "agua_ml": 2999, "exaustao": 0, "sucesso": false, "cobra": true }, "esperado": { "pede": "teste", "cd": 15, "exaustao": 1 } },
+    { "nome": "o teste falho já exausto: +2", "entrada": { "agua_ml": 2000, "exaustao": 1, "sucesso": false, "cobra": true }, "esperado": { "pede": "teste", "cd": 15, "exaustao": 2 } },
+    { "nome": "menos de 1,5 L: +1 sem teste", "entrada": { "agua_ml": 1499, "exaustao": 0, "sucesso": null, "cobra": true }, "esperado": { "pede": "sem_teste", "cd": null, "exaustao": 1 } },
+    { "nome": "menos de 1,5 L já exausto: +2", "entrada": { "agua_ml": 0, "exaustao": 3, "sucesso": null, "cobra": true }, "esperado": { "pede": "sem_teste", "cd": null, "exaustao": 2 } },
+    { "nome": "o offline: a sede não conta", "entrada": { "agua_ml": 0, "exaustao": 0, "sucesso": null, "cobra": false }, "esperado": { "pede": "nada", "cd": null, "exaustao": 0 } }
+  ],
+  "sono": [
+    { "nome": "menos de 24 h: só soma", "entrada": { "horas": 0, "periodos": 0, "soma": 23, "cobra": true, "sucesso": null }, "esperado": { "pede": false, "cd": null, "horas": 23, "periodos": 0, "exaustao": 0 } },
+    { "nome": "24 h pedem CON CD 10; passou: o período conta mesmo assim", "entrada": { "horas": 0, "periodos": 0, "soma": 24, "cobra": true, "sucesso": true }, "esperado": { "pede": true, "cd": 10, "horas": 0, "periodos": 1, "exaustao": 0 } },
+    { "nome": "o segundo período seguido: CD 15; falhou, +1", "entrada": { "horas": 0, "periodos": 1, "soma": 24, "cobra": true, "sucesso": false }, "esperado": { "pede": true, "cd": 15, "horas": 0, "periodos": 2, "exaustao": 1 } },
+    { "nome": "as horas que sobram ficam", "entrada": { "horas": 6, "periodos": 0, "soma": 24, "cobra": true, "sucesso": true }, "esperado": { "pede": true, "cd": 10, "horas": 6, "periodos": 1, "exaustao": 0 } },
+    { "nome": "o offline não testa", "entrada": { "horas": 30, "periodos": 0, "soma": 0, "cobra": false, "sucesso": null }, "esperado": { "pede": false, "cd": null, "horas": 30, "periodos": 0, "exaustao": 0 } }
+  ],
+  "horas_da_virada": [
+    { "nome": "online depois da primeira: o dia inteiro", "entrada": { "cobra": true, "primeira": false }, "esperado": 24 },
+    { "nome": "a primeira virada do sobrevivente não soma", "entrada": { "cobra": true, "primeira": true }, "esperado": 0 },
+    { "nome": "o offline não soma", "entrada": { "cobra": false, "primeira": false }, "esperado": 0 }
+  ],
+  "descanso": [
+    { "nome": "deitado há 8 h fecha", "fechou": { "deitado_em": 1200, "minuto": 1680 }, "esperado_fechou": true },
+    { "nome": "deitado há 7 h 59 não fecha", "fechou": { "deitado_em": 1201, "minuto": 1680 }, "esperado_fechou": false },
+    { "nome": "de pé não fecha", "fechou": { "deitado_em": null, "minuto": 1680 }, "esperado_fechou": false }
+  ],
+  "dose_inteira": [
+    { "nome": "a ração e os 3 L", "entrada": { "comida_g": 500, "agua_ml": 3000 }, "esperado": true },
+    { "nome": "falta água", "entrada": { "comida_g": 500, "agua_ml": 2999 }, "esperado": false },
+    { "nome": "falta comida", "entrada": { "comida_g": 499, "agua_ml": 3000 }, "esperado": false }
+  ],
+  "fim_do_descanso": [
+    { "nome": "com a dose inteira tira 1 nível e zera o sono", "entrada": { "exaustao": 2, "dose_inteira": true }, "esperado": { "exaustao": 1, "horas": 0, "periodos": 0 } },
+    { "nome": "sem a dose não tira (mas zera o sono)", "entrada": { "exaustao": 2, "dose_inteira": false }, "esperado": { "exaustao": 2, "horas": 0, "periodos": 0 } },
+    { "nome": "sem exaustão fica 0", "entrada": { "exaustao": 0, "dose_inteira": true }, "esperado": { "exaustao": 0, "horas": 0, "periodos": 0 } }
+  ],
+  "faixa": [
+    { "nome": "sem correção fica", "entrada": { "base": "fria", "correcao": 0 }, "esperado": "fria" },
+    { "nome": "o exemplo do §5: FRIA, a chuva −1, a fogueira +1, o alpendre +1 = FRESCA", "entrada": { "base": "fria", "correcao": 1 }, "esperado": "fresca" },
+    { "nome": "−1 esfria", "entrada": { "base": "fria", "correcao": -1 }, "esperado": "gelada" },
+    { "nome": "presa na GELADA", "entrada": { "base": "gelada", "correcao": -2 }, "esperado": "gelada" },
+    { "nome": "presa na QUENTE", "entrada": { "base": "amena", "correcao": 3 }, "esperado": "quente" }
+  ],
+  "faixa_do_sobrevivente": [
+    { "nome": "o molhado esfria uma faixa", "entrada": { "base": "fria", "molhado": true }, "esperado": "gelada" },
+    { "nome": "seco fica", "entrada": { "base": "fria", "molhado": false }, "esperado": "fria" }
+  ],
+  "molhado": [
+    { "nome": "molhado até depois de agora", "entrada": { "molhado_ate": 1000, "minuto": 999 }, "esperado": true },
+    { "nome": "secou no minuto", "entrada": { "molhado_ate": 1000, "minuto": 1000 }, "esperado": false },
+    { "nome": "nunca molhou", "entrada": { "molhado_ate": null, "minuto": 1000 }, "esperado": false }
+  ],
+  "vantagem_contra_o_frio": [
+    { "nome": "a resistência a frio dá vantagem (RC-16)", "entrada": { "resistencias": ["frio"] }, "esperado": "vantagem" },
+    { "nome": "sem ela, normal", "entrada": { "resistencias": ["fogo"] }, "esperado": "normal" },
+    { "nome": "sem traço, normal", "entrada": { "resistencias": null }, "esperado": "normal" }
+  ],
+  "frio": [
+    { "nome": "na GELADA, falhou: +1", "entrada": { "faixa": "gelada", "sucesso": false, "cobra": true }, "esperado": { "pede": true, "cd": 10, "exaustao": 1 } },
+    { "nome": "na GELADA, passou: nada", "entrada": { "faixa": "gelada", "sucesso": true, "cobra": true }, "esperado": { "pede": true, "cd": 10, "exaustao": 0 } },
+    { "nome": "na FRIA nada (o RC-07 do sono é do L1.13)", "entrada": { "faixa": "fria", "sucesso": null, "cobra": true }, "esperado": { "pede": false, "cd": null, "exaustao": 0 } },
+    { "nome": "o offline nada", "entrada": { "faixa": "gelada", "sucesso": null, "cobra": false }, "esperado": { "pede": false, "cd": null, "exaustao": 0 } }
+  ],
+  "online": [
+    { "nome": "o batimento de 120 s atrás ainda vale", "entrada": { "batimento_ms": 0, "agora_ms": 120000 }, "esperado": true },
+    { "nome": "o de 120,001 s atrás não", "entrada": { "batimento_ms": 0, "agora_ms": 120001 }, "esperado": false },
+    { "nome": "nunca bateu", "entrada": { "batimento_ms": null, "agora_ms": 120000 }, "esperado": false },
+    { "nome": "o batimento depois de agora não conta", "entrada": { "batimento_ms": 5000, "agora_ms": 4000 }, "esperado": false }
+  ],
+  "protegido": [
+    { "nome": "até o fim da proteção, inclusive", "entrada": { "protegido_ms": 300000, "agora_ms": 300000 }, "esperado": true },
+    { "nome": "depois dela não", "entrada": { "protegido_ms": 300000, "agora_ms": 300001 }, "esperado": false },
+    { "nome": "sem proteção", "entrada": { "protegido_ms": null, "agora_ms": 0 }, "esperado": false }
+  ],
+  "cobra": [
+    { "nome": "online e fora da proteção: cobra", "entrada": { "batimento_ms": 100000, "protegido_ms": 50000, "agora_ms": 160000 }, "esperado": true },
+    { "nome": "online e protegido: não", "entrada": { "batimento_ms": 100000, "protegido_ms": 400000, "agora_ms": 160000 }, "esperado": false },
+    { "nome": "offline: não", "entrada": { "batimento_ms": 0, "protegido_ms": null, "agora_ms": 160000 }, "esperado": false }
+  ],
+  "batimento": [
+    { "nome": "o primeiro batimento é uma volta: 5 min de proteção", "entrada": { "anterior_ms": null, "protegido_ms": null, "agora_ms": 1000 },
+      "esperado": { "voltou": true, "batimento_ms": 1000, "protegido_ms": 301000 } },
+    { "nome": "o batimento seguido não mexe na proteção", "entrada": { "anterior_ms": 1000, "protegido_ms": 301000, "agora_ms": 61000 },
+      "esperado": { "voltou": false, "batimento_ms": 61000, "protegido_ms": 301000 } },
+    { "nome": "sumiu mais de 120 s: volta e abre a proteção de novo", "entrada": { "anterior_ms": 0, "protegido_ms": 300000, "agora_ms": 86400000 },
+      "esperado": { "voltou": true, "batimento_ms": 86400000, "protegido_ms": 86700000 } }
+  ],
+  "proxima_virada": [
+    { "nome": "da meia-noite: às 4h do mesmo dia", "entrada": { "minuto": 0 }, "esperado": 240 },
+    { "nome": "das 3h59: às 4h", "entrada": { "minuto": 239 }, "esperado": 240 },
+    { "nome": "das 4h em ponto: às 4h do dia seguinte", "entrada": { "minuto": 240 }, "esperado": 1680 },
+    { "nome": "do meio-dia do dia 0: às 4h do dia 1", "entrada": { "minuto": 720 }, "esperado": 1680 },
+    { "nome": "das 4h do dia 1: às 4h do dia 2", "entrada": { "minuto": 1680 }, "esperado": 3120 }
+  ],
+  "vira": [
+    { "nome": "o dia cheio online: nada cobra; o sono testa (CD 10) e o período conta",
+      "entrada": { "estado": { "con": 10, "exaustao": 0, "meios_dias": 0, "comida_g": 500, "agua_ml": 3000, "horas": 0, "periodos": 0, "deitado_em": null, "dose_do_descanso": null },
+                   "cobra": true, "primeira": false, "minuto": 1680, "naturais": { "sono": [10] } },
+      "esperado": { "estado": { "exaustao": 0, "meios_dias": 0, "comida_g": 0, "agua_ml": 0, "horas": 0, "periodos": 1, "deitado_em": null },
+                    "passos": [{ "passo": "comida", "exaustao": 0 }, { "passo": "agua", "exaustao": 0 }, { "passo": "sono", "exaustao": 0 }],
+                    "rolou": [{ "tipo": "sono", "cd": 10 }], "dose_inteira": true, "descansou": false, "morre": false } },
+    { "nome": "a primeira virada do sobrevivente não soma o sono",
+      "entrada": { "estado": { "con": 10, "exaustao": 0, "meios_dias": 0, "comida_g": 500, "agua_ml": 3000, "horas": 0, "periodos": 0, "deitado_em": null, "dose_do_descanso": null },
+                   "cobra": true, "primeira": true, "minuto": 1680, "naturais": {} },
+      "esperado": { "estado": { "exaustao": 0, "meios_dias": 0, "comida_g": 0, "agua_ml": 0, "horas": 0, "periodos": 0, "deitado_em": null },
+                    "passos": [{ "passo": "comida", "exaustao": 0 }, { "passo": "agua", "exaustao": 0 }, { "passo": "sono", "exaustao": 0 }],
+                    "rolou": [], "dose_inteira": true, "descansou": false, "morre": false } },
+    { "nome": "o offline: a fome para no limite; a sede e o sono não contam",
+      "entrada": { "estado": { "con": 10, "exaustao": 0, "meios_dias": 6, "comida_g": 0, "agua_ml": 0, "horas": 10, "periodos": 0, "deitado_em": null, "dose_do_descanso": null },
+                   "cobra": false, "primeira": false, "minuto": 1680, "naturais": {} },
+      "esperado": { "estado": { "exaustao": 0, "meios_dias": 6, "comida_g": 0, "agua_ml": 0, "horas": 10, "periodos": 0, "deitado_em": null },
+                    "passos": [{ "passo": "comida", "exaustao": 0 }, { "passo": "agua", "exaustao": 0 }, { "passo": "sono", "exaustao": 0 }],
+                    "rolou": [], "dose_inteira": false, "descansou": false, "morre": false } },
+    { "nome": "em sequência: a fome +1, a sede já exausto +2, o sono com −6 falha +1",
+      "entrada": { "estado": { "con": 10, "exaustao": 0, "meios_dias": 6, "comida_g": 0, "agua_ml": 1000, "horas": 0, "periodos": 0, "deitado_em": null, "dose_do_descanso": null },
+                   "cobra": true, "primeira": false, "minuto": 1680, "naturais": { "sono": [15] } },
+      "esperado": { "estado": { "exaustao": 4, "meios_dias": 8, "comida_g": 0, "agua_ml": 0, "horas": 0, "periodos": 1, "deitado_em": null },
+                    "passos": [{ "passo": "comida", "exaustao": 1 }, { "passo": "agua", "exaustao": 2 }, { "passo": "sono", "exaustao": 1 }],
+                    "rolou": [{ "tipo": "sono", "cd": 10 }], "dose_inteira": false, "descansou": false, "morre": false } },
+    { "nome": "a sede CD 15 com a penalidade: 14 + 2 − 2 = 14 falha, já exausto +2",
+      "entrada": { "estado": { "con": 14, "exaustao": 1, "meios_dias": 0, "comida_g": 500, "agua_ml": 2000, "horas": 0, "periodos": 0, "deitado_em": null, "dose_do_descanso": null },
+                   "cobra": true, "primeira": false, "minuto": 1680, "naturais": { "sede": [14], "sono": [20] } },
+      "esperado": { "estado": { "exaustao": 3, "meios_dias": 0, "comida_g": 0, "agua_ml": 0, "horas": 0, "periodos": 1, "deitado_em": null },
+                    "passos": [{ "passo": "comida", "exaustao": 0 }, { "passo": "agua", "exaustao": 2 }, { "passo": "sono", "exaustao": 0 }],
+                    "rolou": [{ "tipo": "sede", "cd": 15 }, { "tipo": "sono", "cd": 10 }], "dose_inteira": false, "descansou": false, "morre": false } },
+    { "nome": "o terceiro período seguido: CD 20; 19 falha",
+      "entrada": { "estado": { "con": 10, "exaustao": 0, "meios_dias": 0, "comida_g": 500, "agua_ml": 3000, "horas": 0, "periodos": 2, "deitado_em": null, "dose_do_descanso": null },
+                   "cobra": true, "primeira": false, "minuto": 1680, "naturais": { "sono": [19] } },
+      "esperado": { "estado": { "exaustao": 1, "meios_dias": 0, "comida_g": 0, "agua_ml": 0, "horas": 0, "periodos": 3, "deitado_em": null },
+                    "passos": [{ "passo": "comida", "exaustao": 0 }, { "passo": "agua", "exaustao": 0 }, { "passo": "sono", "exaustao": 1 }],
+                    "rolou": [{ "tipo": "sono", "cd": 20 }], "dose_inteira": true, "descansou": false, "morre": false } },
+    { "nome": "o descanso que fechou com a dose inteira: pula o sono, −1 nível e acorda",
+      "entrada": { "estado": { "con": 10, "exaustao": 2, "meios_dias": 0, "comida_g": 500, "agua_ml": 3000, "horas": 20, "periodos": 1, "deitado_em": 1200, "dose_do_descanso": null },
+                   "cobra": true, "primeira": false, "minuto": 1680, "naturais": {} },
+      "esperado": { "estado": { "exaustao": 1, "meios_dias": 0, "comida_g": 0, "agua_ml": 0, "horas": 0, "periodos": 0, "deitado_em": null },
+                    "passos": [{ "passo": "comida", "exaustao": 0 }, { "passo": "agua", "exaustao": 0 }, { "passo": "sono", "exaustao": 0 }, { "passo": "descanso", "exaustao": -1 }],
+                    "rolou": [], "dose_inteira": true, "descansou": true, "morre": false } },
+    { "nome": "o descanso que fechou com a meia ração: não tira o nível",
+      "entrada": { "estado": { "con": 10, "exaustao": 2, "meios_dias": 0, "comida_g": 250, "agua_ml": 3000, "horas": 20, "periodos": 1, "deitado_em": 1200, "dose_do_descanso": null },
+                   "cobra": true, "primeira": false, "minuto": 1680, "naturais": {} },
+      "esperado": { "estado": { "exaustao": 2, "meios_dias": 1, "comida_g": 0, "agua_ml": 0, "horas": 0, "periodos": 0, "deitado_em": null },
+                    "passos": [{ "passo": "comida", "exaustao": 0 }, { "passo": "agua", "exaustao": 0 }, { "passo": "sono", "exaustao": 0 }, { "passo": "descanso", "exaustao": 0 }],
+                    "rolou": [], "dose_inteira": false, "descansou": true, "morre": false } },
+    { "nome": "o descanso que atravessou a virada vale a dose do dia em que deitou",
+      "entrada": { "estado": { "con": 10, "exaustao": 1, "meios_dias": 0, "comida_g": 500, "agua_ml": 3000, "horas": 0, "periodos": 0, "deitado_em": 1200, "dose_do_descanso": false },
+                   "cobra": true, "primeira": false, "minuto": 1680, "naturais": {} },
+      "esperado": { "estado": { "exaustao": 1, "meios_dias": 0, "comida_g": 0, "agua_ml": 0, "horas": 0, "periodos": 0, "deitado_em": null },
+                    "passos": [{ "passo": "comida", "exaustao": 0 }, { "passo": "agua", "exaustao": 0 }, { "passo": "sono", "exaustao": 0 }, { "passo": "descanso", "exaustao": 0 }],
+                    "rolou": [], "dose_inteira": true, "descansou": true, "morre": false } },
+    { "nome": "deitado há 3 h: o descanso não fechou e o sono ainda testa",
+      "entrada": { "estado": { "con": 10, "exaustao": 0, "meios_dias": 0, "comida_g": 500, "agua_ml": 3000, "horas": 0, "periodos": 0, "deitado_em": 1500, "dose_do_descanso": null },
+                   "cobra": true, "primeira": false, "minuto": 1680, "naturais": { "sono": [3] } },
+      "esperado": { "estado": { "exaustao": 1, "meios_dias": 0, "comida_g": 0, "agua_ml": 0, "horas": 0, "periodos": 1, "deitado_em": 1500 },
+                    "passos": [{ "passo": "comida", "exaustao": 0 }, { "passo": "agua", "exaustao": 0 }, { "passo": "sono", "exaustao": 1 }],
+                    "rolou": [{ "tipo": "sono", "cd": 10 }], "dose_inteira": true, "descansou": false, "morre": false } },
+    { "nome": "a exaustão 6 mata (presa em 6)",
+      "entrada": { "estado": { "con": 10, "exaustao": 5, "meios_dias": 8, "comida_g": 0, "agua_ml": 3000, "horas": 0, "periodos": 0, "deitado_em": null, "dose_do_descanso": null },
+                   "cobra": true, "primeira": false, "minuto": 1680, "naturais": { "sono": [20] } },
+      "esperado": { "estado": { "exaustao": 6, "meios_dias": 10, "comida_g": 0, "agua_ml": 0, "horas": 0, "periodos": 1, "deitado_em": null },
+                    "passos": [{ "passo": "comida", "exaustao": 1 }, { "passo": "agua", "exaustao": 0 }, { "passo": "sono", "exaustao": 1 }, { "passo": "morte", "exaustao": 6 }],
+                    "rolou": [{ "tipo": "sono", "cd": 10 }], "dose_inteira": false, "descansou": false, "morre": true } }
+  ]
+}

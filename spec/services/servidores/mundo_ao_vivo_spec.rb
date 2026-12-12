@@ -1,0 +1,66 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# doc 28, MW3–MW6: os bichos do relógio (um evento só quando mudam), o combate com anfitrião e o snapshot
+RSpec.describe 'o mundo ao vivo (doc 28, MW3–MW6)' do
+  let(:dono) { create(:user) }
+  let(:amiga) { create(:user) }
+  let(:servidor) { Servidores::Cria.call(user: dono, semente: 3).first }
+  let(:stream) { "servidor_eventos_#{servidor.id}" }
+
+  before { Servidores::Eventos::Armazem.limpa! }
+
+  it 'MW3: o passo dos bichos sai uma vez; a mesma lista não sai de novo, o bicho que andou sai' do
+    # a casca do servidor já traz o mapa em blocos (um por servidor: o índice único)
+    mapa = servidor.reload.mapa_em_blocos || create(:battle_map, :vila).tap { |m| m.update_columns(servidor_id: servidor.id) }
+    mapa.update_columns(armazenamento: 'blocos')
+    MapaBloco.where(battle_map: mapa, bc: 0, bl: 0).delete_all
+    lobo = { 'tipo' => MapaBloco::BICHO, 'id' => 'lobo-1', 'especie' => Sobreviventes::Caca::ESPECIES.keys.first, 'estado' => 'vivo',
+             'col' => 3, 'lin' => 4, 'casa_col' => 3, 'casa_lin' => 4, 'pv' => 1, 'virado' => 's' }
+    bloco = MapaBloco.create!(battle_map: mapa, bc: 0, bl: 0, terreno: MapaBloco.terreno_vazio(mapa, 0, 0), objetos: [lobo])
+
+    expect { Servidores::Bichos.publica!(mapa) }.to have_broadcasted_to(stream).with { |msg|
+      payload = (msg['payload'] || msg[:payload]).with_indifferent_access
+      expect(payload[:tipo]).to eq('bichos')
+      expect(payload[:dados][:bichos].first.with_indifferent_access).to include(id: 'lobo-1', col: 3, lin: 4, bc: 0, bl: 0)
+    }
+    expect(Servidores::Bichos.publica!(mapa)).to be(false)
+    bloco.update_columns(objetos: [lobo.merge('col' => 4)])
+    expect(Servidores::Bichos.publica!(mapa)).to be(true)
+  end
+
+  it 'MW5: abre com semente, o passo só do anfitrião e na versão certa, assume com o anfitrião calado e o fim confere as mortas' do
+    servidor.participantes.create!(user: amiga)
+    estado = { 'active' => true, 'round' => 1, 'currentTurnIndex' => 0,
+               'turnOrder' => [{ 'id' => 'pc', 'type' => 'pc', 'hp' => 10 }, { 'id' => 'lobo', 'type' => 'npc', 'hp' => 7 }] }
+    e = Servidores::Encontros.abre!(servidor, dono, battle_map_id: 5, estado: estado)
+    expect(e).to include('anfitriao' => dono.id, 'v' => 1, 'dados' => 0, 'mapa' => 'mundo')
+    expect(e['semente']).to be_a(Integer)
+
+    Servidores::Encontros.entra!(servidor, amiga, e['id'])
+    expect { Servidores::Encontros.passo!(servidor, amiga, e['id'], v: 1, estado: estado, dados: 1) }
+      .to raise_error(Servidores::Encontros::Recusa) { |r| expect(r.status).to eq(:forbidden) }
+    morto = estado.merge('turnOrder' => [estado['turnOrder'][0], { 'id' => 'lobo', 'type' => 'npc', 'hp' => 0 }])
+    expect(Servidores::Encontros.passo!(servidor, dono, e['id'], v: 1, estado: morto, dados: 2)).to include('v' => 2, 'dados' => 2)
+    expect { Servidores::Encontros.passo!(servidor, dono, e['id'], v: 1, estado: morto, dados: 2) }
+      .to raise_error(Servidores::Encontros::Recusa) { |r| expect(r.status).to eq(:conflict) }
+
+    expect { Servidores::Encontros.assume!(servidor, amiga, e['id']) }.to raise_error(Servidores::Encontros::Recusa)
+    assumido = Servidores::Encontros.assume!(servidor, amiga, e['id'], agora: Time.current + 20)
+    expect(assumido).to include('anfitriao' => amiga.id, 'v' => 3, 'dados' => 2)
+
+    expect(Servidores::Eventos.snapshot(servidor)[:estado][:encontros].map { |x| x['id'] }).to eq([e['id']])
+    fim = Servidores::Encontros.fim!(servidor, amiga, e['id'], como: 'vitoria', mortas: %w[lobo pc])
+    expect(fim).to include(mortas: ['lobo'], recusadas: ['pc'])
+    expect(Servidores::Encontros.le(servidor, e['id'])).to be_nil
+    expect(Servidores::Eventos.snapshot(servidor)[:estado][:encontros]).to eq([])
+  end
+
+  it 'MW6: o snapshot leva o relógio do servidor, também nas áreas' do
+    snap = Servidores::Eventos.snapshot(servidor, 'area:vila-do-riacho')
+    relogio = snap[:estado][:relogio]
+    expect(relogio).to include(:ancora, :agora_servidor, :minuto) if servidor.mundo
+    expect(snap[:estado]).to have_key(:encontros)
+  end
+end

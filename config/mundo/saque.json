@@ -1,0 +1,128 @@
+{
+  "_sobre": "O SAQUE e o XP do combate por turnos do jogo (RC-33). Por espécie: o xp (o do bestiário, pela tabela de ND do 5e) e as linhas do saque, cada uma com a chance em % (1d100 ≤ chance) e a quantidade de `de` a `ate` (1d(ate−de+1)). Os dados são do servidor (HMAC pela chave do cadáver); o front espelha esta tabela (saqueDasCriaturas.ts) e um teste compara os dois.",
+  "versao": 1,
+  "especies": {
+    "lobo": {
+      "xp": 50,
+      "itens": [
+        {
+          "api_index": "pele-de-lobo",
+          "chance": 100,
+          "de": 1,
+          "ate": 1
+        },
+        {
+          "api_index": "carne-crua",
+          "chance": 100,
+          "de": 1,
+          "ate": 2
+        },
+        {
+          "api_index": "presa-de-lobo",
+          "chance": 70,
+          "de": 1,
+          "ate": 2
+        },
+        {
+          "api_index": "tufo-de-pelo",
+          "chance": 40,
+          "de": 1,
+          "ate": 1
+        }
+      ]
+    },
+    "rato": {
+      "xp": 25,
+      "itens": [
+        {
+          "api_index": "cauda-de-rato-gigante",
+          "chance": 100,
+          "de": 1,
+          "ate": 1
+        },
+        {
+          "api_index": "carne-crua",
+          "chance": 50,
+          "de": 1,
+          "ate": 1
+        },
+        {
+          "api_index": "dente-de-rato",
+          "chance": 50,
+          "de": 1,
+          "ate": 2
+        },
+        {
+          "api_index": "moeda-de-cobre",
+          "chance": 35,
+          "de": 1,
+          "ate": 4
+        }
+      ]
+    },
+    "aranha": {
+      "xp": 200,
+      "itens": [
+        {
+          "api_index": "seda-de-aranha",
+          "chance": 100,
+          "de": 1,
+          "ate": 3
+        },
+        {
+          "api_index": "glandula-de-veneno",
+          "chance": 80,
+          "de": 1,
+          "ate": 1
+        },
+        {
+          "api_index": "quitina",
+          "chance": 60,
+          "de": 1,
+          "ate": 2
+        },
+        {
+          "api_index": "olho-de-aranha",
+          "chance": 40,
+          "de": 1,
+          "ate": 2
+        },
+        {
+          "api_index": "moeda-de-prata",
+          "chance": 15,
+          "de": 2,
+          "ate": 7
+        }
+      ]
+    },
+    "bau-dos-contrabandistas": {
+      "xp": 0,
+      "itens": [
+        {
+          "api_index": "moeda-de-prata",
+          "chance": 100,
+          "de": 3,
+          "ate": 8
+        },
+        {
+          "api_index": "moeda-de-cobre",
+          "chance": 100,
+          "de": 5,
+          "ate": 12
+        },
+        {
+          "api_index": "ponta-de-ferro",
+          "chance": 60,
+          "de": 1,
+          "ate": 3
+        },
+        {
+          "api_index": "espada-curta",
+          "chance": 40,
+          "de": 1,
+          "ate": 1
+        }
+      ]
+    }
+  }
+}

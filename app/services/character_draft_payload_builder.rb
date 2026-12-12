@@ -11,6 +11,28 @@
 class CharacterDraftPayloadBuilder
   ABILITY_KEYS = %w[str dex con int wis cha].freeze
 
+  # Ids do catálogo ESTÁTICO do front (`cl-N`, `bg-N`, `al-N`) → api_index do banco.
+  # Espelham `CANON_API_INDEX_TO_LEGACY_CLASS_ID` (publicCatalogMappers.ts) e os
+  # `*_MOCK_ID_TO_KEY` de draftToProvisionPayload.ts. Um id que não é numérico nem
+  # está aqui já é o slug (ex.: "tiefling", "folk-hero", "lawful-evil").
+  LEGACY_CLASS_ID_TO_API_INDEX = {
+    'cl-1' => 'barbarian', 'cl-2' => 'bard', 'cl-3' => 'warlock', 'cl-4' => 'cleric',
+    'cl-5' => 'druid', 'cl-6' => 'fighter', 'cl-7' => 'monk', 'cl-8' => 'paladin',
+    'cl-9' => 'ranger', 'cl-10' => 'rogue', 'cl-11' => 'sorcerer', 'cl-12' => 'wizard',
+    'cl-13' => 'cozinheiro'
+  }.freeze
+  LEGACY_BACKGROUND_ID_TO_API_INDEX = {
+    'bg-1' => 'acolyte', 'bg-2' => 'soldier', 'bg-3' => 'sage', 'bg-4' => 'criminal',
+    'bg-5' => 'noble', 'bg-6' => 'hermit', 'bg-7' => 'outlander', 'bg-8' => 'guild-artisan',
+    'bg-9' => 'charlatan', 'bg-10' => 'entertainer', 'bg-11' => 'folk-hero', 'bg-12' => 'sailor',
+    'bg-13' => 'urchin'
+  }.freeze
+  LEGACY_ALIGNMENT_ID_TO_API_INDEX = {
+    'al-1' => 'lawful-good', 'al-2' => 'neutral-good', 'al-3' => 'chaotic-good',
+    'al-4' => 'lawful-neutral', 'al-5' => 'neutral', 'al-6' => 'chaotic-neutral',
+    'al-7' => 'lawful-evil', 'al-8' => 'neutral-evil', 'al-9' => 'chaotic-evil'
+  }.freeze
+
   # Erro distinto para chamada com draft inutilizável. Permite que callers
   # (controller, service) capturem só este caso e devolvam mensagem precisa
   # ao invés do "Validation failed: Name can't be blank" genérico do AR.
@@ -105,9 +127,9 @@ class CharacterDraftPayloadBuilder
 
     {
       'raceId'         => numeric_or_nil(draft.dig('selectedRace', 'id') || draft['_raceId']),
-      # subRaceId aceita string slug PT/EN (ex.: "Drow") quando o front não tem
-      # id numérico — o provisioning resolve depois via api_index/nome.
-      'subRaceId'      => numeric_or_nil(subrace_identifier) || subrace_identifier,
+      # subRaceId só numérico: o slug (ex.: "abissal") vai em subRuleId e o
+      # provisioning resolve pelo api_index (um slug aqui virava sub_race_id 0 → FK).
+      'subRaceId'      => numeric_or_nil(subrace_identifier),
       'ruleId'         => race_api_index,
       'subRuleId'      => sub_race_api_index,
       'raceChoices'    => draft['raceChoices'] || {},
@@ -237,8 +259,9 @@ class CharacterDraftPayloadBuilder
   end
 
   def race_api_index
-    rid = numeric_or_nil(dig_field('selectedRace', 'id') || draft['_raceId'])
-    return dig_field('selectedRace', 'ruleSlug') unless rid
+    raw = dig_field('selectedRace', 'id') || draft['_raceId']
+    rid = numeric_or_nil(raw)
+    return dig_field('selectedRace', 'ruleSlug') || raw.to_s.presence unless rid
     Race.find_by(id: rid)&.api_index
   end
 
@@ -253,20 +276,33 @@ class CharacterDraftPayloadBuilder
   end
 
   def klass_api_index
-    kid = numeric_or_nil(dig_field('selectedClass', 'id') || draft['_classId'])
-    return dig_field('selectedClass', 'ruleSlug') unless kid
+    raw = dig_field('selectedClass', 'id') || draft['_classId']
+    kid = numeric_or_nil(raw)
+    unless kid
+      slug = dig_field('selectedClass', 'ruleSlug') || raw.to_s.presence
+      return LEGACY_CLASS_ID_TO_API_INDEX.fetch(slug, slug)
+    end
     Klass.find_by(id: kid)&.api_index
   end
 
   def background_api_key
-    bid = numeric_or_nil(draft['_bgId'] || dig_field('selectedBackground', 'id'))
-    return draft['_bgName'] unless bid
+    raw = draft['_bgId'] || dig_field('selectedBackground', 'id')
+    bid = numeric_or_nil(raw)
+    unless bid
+      slug = raw.to_s.presence
+      return draft['_bgName'] unless slug # sem id: só o nome (legado)
+      return LEGACY_BACKGROUND_ID_TO_API_INDEX.fetch(slug, slug)
+    end
     Background.find_by(id: bid)&.api_index
   end
 
   def alignment_api_key
-    aid = numeric_or_nil(draft['_alignId'] || dig_field('selectedAlignment', 'id'))
-    return dig_field('selectedAlignment', 'api_index') unless aid
+    raw = draft['_alignId'] || dig_field('selectedAlignment', 'id')
+    aid = numeric_or_nil(raw)
+    unless aid
+      slug = dig_field('selectedAlignment', 'api_index') || raw.to_s.presence
+      return slug && LEGACY_ALIGNMENT_ID_TO_API_INDEX.fetch(slug, slug)
+    end
     Alignment.find_by(id: aid)&.api_index
   end
 

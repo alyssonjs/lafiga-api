@@ -11,6 +11,8 @@ RSpec.describe ProcessoRelogio do
   let(:agora) { Time.utc(2026, 10, 9, 12, 15) }
   let(:processo) { described_class.new(saida: saida, dorme: ->(s) { sonos << s }, agora: -> { agora }) }
 
+  before { allow(Sobreviventes::Matilha).to receive(:tique!).and_return(0) }
+
   def vazio
     Mundo::Ronda::Resultado.new(rodou: true, mundos: 0, processados: 0, ocupados: 0, erros: [], parados: [])
   end
@@ -23,7 +25,17 @@ RSpec.describe ProcessoRelogio do
 
     expect(Mundo::Ronda).to have_received(:call).with(agora: agora).twice
     expect(processo).to have_received(:pista_rapida).exactly(6).times
+    expect(Sobreviventes::Matilha).to have_received(:tique!).with(agora: agora).exactly(6).times
     expect(sonos).to eq([5] * 5)
+  end
+
+  it 'uma falha da matilha não derruba o laço' do
+    allow(Mundo::Ronda).to receive(:call).and_return(vazio)
+    allow(Sobreviventes::Matilha).to receive(:tique!).and_raise(PG::ConnectionBad, 'o banco caiu')
+
+    processo.rodar(max_tiques: 2)
+
+    expect(saida.string.scan('a pista rápida falhou: PG::ConnectionBad').size).to eq(2)
   end
 
   it 'uma ronda que falha não derruba o laço' do

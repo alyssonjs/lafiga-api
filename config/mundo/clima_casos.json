@@ -1,0 +1,1339 @@
+{
+  "_sobre": "Os casos do clima (L1.9) que o servidor (`spec/services/mundo/clima_spec.rb`) e o front (`src/jogo/regras/clima.bdd.test.ts`) leem e conferem nas duas contas (`Mundo::Clima` e `clima.ts`). Mudou a regra ou o `clima.json`: recalcule e suba a `versao`.",
+  "versao": 1,
+  "chances": [
+    {
+      "estacao": {
+        "de": "primavera",
+        "para": "verao",
+        "passo_da_ponte": 0
+      },
+      "saida": {
+        "chuva": 45,
+        "forte": 25,
+        "segunda": 25,
+        "vento": {
+          "fraca": 10,
+          "forte": 40,
+          "sem_chuva": 10
+        }
+      }
+    },
+    {
+      "estacao": {
+        "de": "verao",
+        "para": "outono",
+        "passo_da_ponte": 0
+      },
+      "saida": {
+        "chuva": 30,
+        "forte": 45,
+        "segunda": 15,
+        "vento": {
+          "fraca": 5,
+          "forte": 50,
+          "sem_chuva": 5
+        }
+      }
+    },
+    {
+      "estacao": {
+        "de": "outono",
+        "para": "inverno",
+        "passo_da_ponte": 0
+      },
+      "saida": {
+        "chuva": 55,
+        "forte": 30,
+        "segunda": 30,
+        "vento": {
+          "fraca": 15,
+          "forte": 50,
+          "sem_chuva": 20
+        }
+      }
+    },
+    {
+      "estacao": {
+        "de": "inverno",
+        "para": "primavera",
+        "passo_da_ponte": 0
+      },
+      "saida": {
+        "chuva": 40,
+        "forte": 20,
+        "segunda": 20,
+        "vento": {
+          "fraca": 20,
+          "forte": 45,
+          "sem_chuva": 25
+        }
+      }
+    },
+    {
+      "estacao": {
+        "de": "verao",
+        "para": "outono",
+        "passo_da_ponte": 20
+      },
+      "saida": {
+        "chuva": 42,
+        "forte": 37,
+        "segunda": 22,
+        "vento": {
+          "fraca": 10,
+          "forte": 50,
+          "sem_chuva": 12
+        }
+      }
+    },
+    {
+      "estacao": {
+        "de": "outono",
+        "para": "inverno",
+        "passo_da_ponte": 1
+      },
+      "saida": {
+        "chuva": 54,
+        "forte": 29,
+        "segunda": 29,
+        "vento": {
+          "fraca": 15,
+          "forte": 49,
+          "sem_chuva": 20
+        }
+      }
+    },
+    {
+      "estacao": {
+        "de": "outono",
+        "para": "inverno",
+        "passo_da_ponte": 40
+      },
+      "saida": {
+        "chuva": 40,
+        "forte": 20,
+        "segunda": 20,
+        "vento": {
+          "fraca": 20,
+          "forte": 45,
+          "sem_chuva": 25
+        }
+      }
+    },
+    {
+      "estacao": {
+        "de": "inverno",
+        "para": "primavera",
+        "passo_da_ponte": 13
+      },
+      "saida": {
+        "chuva": 41,
+        "forte": 21,
+        "segunda": 21,
+        "vento": {
+          "fraca": 16,
+          "forte": 43,
+          "sem_chuva": 20
+        }
+      }
+    }
+  ],
+  "degraus": [
+    {
+      "dado": 1,
+      "minimo": 0,
+      "maximo": 1425,
+      "passo": 15,
+      "saida": 0
+    },
+    {
+      "dado": 100,
+      "minimo": 0,
+      "maximo": 1425,
+      "passo": 15,
+      "saida": 1425
+    },
+    {
+      "dado": 50,
+      "minimo": 0,
+      "maximo": 1425,
+      "passo": 15,
+      "saida": 705
+    },
+    {
+      "dado": 1,
+      "minimo": 30,
+      "maximo": 180,
+      "passo": 30,
+      "saida": 30
+    },
+    {
+      "dado": 100,
+      "minimo": 30,
+      "maximo": 180,
+      "passo": 30,
+      "saida": 180
+    },
+    {
+      "dado": 34,
+      "minimo": 30,
+      "maximo": 180,
+      "passo": 30,
+      "saida": 60
+    },
+    {
+      "dado": 1,
+      "minimo": 60,
+      "maximo": 480,
+      "passo": 30,
+      "saida": 60
+    },
+    {
+      "dado": 100,
+      "minimo": 60,
+      "maximo": 480,
+      "passo": 30,
+      "saida": 480
+    },
+    {
+      "dado": 1,
+      "minimo": 1140,
+      "maximo": 1260,
+      "passo": 15,
+      "saida": 1140
+    },
+    {
+      "dado": 100,
+      "minimo": 240,
+      "maximo": 420,
+      "passo": 30,
+      "saida": 420
+    }
+  ],
+  "tipos": [
+    {
+      "chuva": "nenhuma",
+      "vento_forte": false,
+      "saida": "firme"
+    },
+    {
+      "chuva": "nenhuma",
+      "vento_forte": true,
+      "saida": "ventania"
+    },
+    {
+      "chuva": "fraca",
+      "vento_forte": false,
+      "saida": "chuva_fraca"
+    },
+    {
+      "chuva": "fraca",
+      "vento_forte": true,
+      "saida": "chuva_fraca"
+    },
+    {
+      "chuva": "forte",
+      "vento_forte": false,
+      "saida": "chuva_forte"
+    },
+    {
+      "chuva": "forte",
+      "vento_forte": true,
+      "saida": "tempestade"
+    }
+  ],
+  "dias": [
+    {
+      "nome": "outono firme: dois episódios de tempestade colados no início da janela (todos os dados 1)",
+      "dia": 300,
+      "estacao": {
+        "de": "outono",
+        "para": "inverno",
+        "passo_da_ponte": 0
+      },
+      "dados": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "primeira_noite": false,
+      "saida": {
+        "dia": 300,
+        "versao": 1,
+        "janela": {
+          "inicio": 432240,
+          "fim": 433680
+        },
+        "estacao": {
+          "de": "outono",
+          "para": "inverno",
+          "passo_da_ponte": 0
+        },
+        "chances": {
+          "chuva": 55,
+          "forte": 30,
+          "segunda": 30,
+          "vento": {
+            "fraca": 15,
+            "forte": 50,
+            "sem_chuva": 20
+          }
+        },
+        "primeira_noite": false,
+        "episodios": [
+          {
+            "inicio": 432240,
+            "fim": 432270,
+            "duracao_min": 30,
+            "chuva": "forte",
+            "vento_forte": true,
+            "tipo": "tempestade"
+          },
+          {
+            "inicio": 432330,
+            "fim": 432360,
+            "duracao_min": 30,
+            "chuva": "forte",
+            "vento_forte": true,
+            "tipo": "tempestade"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "outono: nenhum dado passa (todos 100) → firme, sem episódio",
+      "dia": 300,
+      "estacao": {
+        "de": "outono",
+        "para": "inverno",
+        "passo_da_ponte": 0
+      },
+      "dados": [
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100
+      ],
+      "primeira_noite": false,
+      "saida": {
+        "dia": 300,
+        "versao": 1,
+        "janela": {
+          "inicio": 432240,
+          "fim": 433680
+        },
+        "estacao": {
+          "de": "outono",
+          "para": "inverno",
+          "passo_da_ponte": 0
+        },
+        "chances": {
+          "chuva": 55,
+          "forte": 30,
+          "segunda": 30,
+          "vento": {
+            "fraca": 15,
+            "forte": 50,
+            "sem_chuva": 20
+          }
+        },
+        "primeira_noite": false,
+        "episodios": [
+
+        ]
+      }
+    },
+    {
+      "nome": "outono: chuva fraca de manhã, sem vento, e uma segunda forte com vento (tempestade) à tarde",
+      "dia": 300,
+      "estacao": {
+        "de": "outono",
+        "para": "inverno",
+        "passo_da_ponte": 0
+      },
+      "dados": [
+        40,
+        80,
+        20,
+        50,
+        60,
+        10,
+        30,
+        70,
+        25,
+        45
+      ],
+      "primeira_noite": false,
+      "saida": {
+        "dia": 300,
+        "versao": 1,
+        "janela": {
+          "inicio": 432240,
+          "fim": 433680
+        },
+        "estacao": {
+          "de": "outono",
+          "para": "inverno",
+          "passo_da_ponte": 0
+        },
+        "chances": {
+          "chuva": 55,
+          "forte": 30,
+          "segunda": 30,
+          "vento": {
+            "fraca": 15,
+            "forte": 50,
+            "sem_chuva": 20
+          }
+        },
+        "primeira_noite": false,
+        "episodios": [
+          {
+            "inicio": 432510,
+            "fim": 432720,
+            "duracao_min": 210,
+            "chuva": "fraca",
+            "vento_forte": false,
+            "tipo": "chuva_fraca"
+          },
+          {
+            "inicio": 432900,
+            "fim": 433050,
+            "duracao_min": 150,
+            "chuva": "forte",
+            "vento_forte": true,
+            "tipo": "tempestade"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "verão: dia sem chuva com ventania (o 6º dado ≤ 5)",
+      "dia": 30,
+      "estacao": {
+        "de": "verao",
+        "para": "outono",
+        "passo_da_ponte": 0
+      },
+      "dados": [
+        90,
+        1,
+        1,
+        1,
+        1,
+        5,
+        50,
+        100,
+        1,
+        1
+      ],
+      "primeira_noite": false,
+      "saida": {
+        "dia": 30,
+        "versao": 1,
+        "janela": {
+          "inicio": 43440,
+          "fim": 44880
+        },
+        "estacao": {
+          "de": "verao",
+          "para": "outono",
+          "passo_da_ponte": 0
+        },
+        "chances": {
+          "chuva": 30,
+          "forte": 45,
+          "segunda": 15,
+          "vento": {
+            "fraca": 5,
+            "forte": 50,
+            "sem_chuva": 5
+          }
+        },
+        "primeira_noite": false,
+        "episodios": [
+          {
+            "inicio": 44145,
+            "fim": 44385,
+            "duracao_min": 240,
+            "chuva": "nenhuma",
+            "vento_forte": true,
+            "tipo": "ventania"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "verão: dia sem chuva e sem ventania (o 6º dado 6)",
+      "dia": 30,
+      "estacao": {
+        "de": "verao",
+        "para": "outono",
+        "passo_da_ponte": 0
+      },
+      "dados": [
+        90,
+        1,
+        1,
+        1,
+        1,
+        6,
+        50,
+        100,
+        1,
+        1
+      ],
+      "primeira_noite": false,
+      "saida": {
+        "dia": 30,
+        "versao": 1,
+        "janela": {
+          "inicio": 43440,
+          "fim": 44880
+        },
+        "estacao": {
+          "de": "verao",
+          "para": "outono",
+          "passo_da_ponte": 0
+        },
+        "chances": {
+          "chuva": 30,
+          "forte": 45,
+          "segunda": 15,
+          "vento": {
+            "fraca": 5,
+            "forte": 50,
+            "sem_chuva": 5
+          }
+        },
+        "primeira_noite": false,
+        "episodios": [
+
+        ]
+      }
+    },
+    {
+      "nome": "inverno: a chuva começa a 30 min do fim da janela e é cortada em 30 min",
+      "dia": 400,
+      "estacao": {
+        "de": "inverno",
+        "para": "primavera",
+        "passo_da_ponte": 0
+      },
+      "dados": [
+        10,
+        50,
+        99,
+        100,
+        100,
+        100,
+        1,
+        1,
+        1,
+        1
+      ],
+      "primeira_noite": false,
+      "saida": {
+        "dia": 400,
+        "versao": 1,
+        "janela": {
+          "inicio": 576240,
+          "fim": 577680
+        },
+        "estacao": {
+          "de": "inverno",
+          "para": "primavera",
+          "passo_da_ponte": 0
+        },
+        "chances": {
+          "chuva": 40,
+          "forte": 20,
+          "segunda": 20,
+          "vento": {
+            "fraca": 20,
+            "forte": 45,
+            "sem_chuva": 25
+          }
+        },
+        "primeira_noite": false,
+        "episodios": [
+          {
+            "inicio": 577650,
+            "fim": 577680,
+            "duracao_min": 30,
+            "chuva": "fraca",
+            "vento_forte": false,
+            "tipo": "chuva_fraca"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "inverno: a chuva que começaria a 15 min do fim fica de fora (menos de 30 min)",
+      "dia": 400,
+      "estacao": {
+        "de": "inverno",
+        "para": "primavera",
+        "passo_da_ponte": 0
+      },
+      "dados": [
+        10,
+        50,
+        100,
+        100,
+        100,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "primeira_noite": false,
+      "saida": {
+        "dia": 400,
+        "versao": 1,
+        "janela": {
+          "inicio": 576240,
+          "fim": 577680
+        },
+        "estacao": {
+          "de": "inverno",
+          "para": "primavera",
+          "passo_da_ponte": 0
+        },
+        "chances": {
+          "chuva": 40,
+          "forte": 20,
+          "segunda": 20,
+          "vento": {
+            "fraca": 20,
+            "forte": 45,
+            "sem_chuva": 25
+          }
+        },
+        "primeira_noite": false,
+        "episodios": [
+
+        ]
+      }
+    },
+    {
+      "nome": "primavera: a primeira chuva é cortada pelo fim da janela e a segunda fica de fora",
+      "dia": 10,
+      "estacao": {
+        "de": "primavera",
+        "para": "verao",
+        "passo_da_ponte": 0
+      },
+      "dados": [
+        5,
+        90,
+        80,
+        100,
+        50,
+        10,
+        100,
+        100,
+        90,
+        90
+      ],
+      "primeira_noite": false,
+      "saida": {
+        "dia": 10,
+        "versao": 1,
+        "janela": {
+          "inicio": 14640,
+          "fim": 16080
+        },
+        "estacao": {
+          "de": "primavera",
+          "para": "verao",
+          "passo_da_ponte": 0
+        },
+        "chances": {
+          "chuva": 45,
+          "forte": 25,
+          "segunda": 25,
+          "vento": {
+            "fraca": 10,
+            "forte": 40,
+            "sem_chuva": 10
+          }
+        },
+        "primeira_noite": false,
+        "episodios": [
+          {
+            "inicio": 15765,
+            "fim": 16080,
+            "duracao_min": 315,
+            "chuva": "fraca",
+            "vento_forte": false,
+            "tipo": "chuva_fraca"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "primavera: a segunda chuva passa do fim da janela e é cortada em 45 min",
+      "dia": 10,
+      "estacao": {
+        "de": "primavera",
+        "para": "verao",
+        "passo_da_ponte": 0
+      },
+      "dados": [
+        5,
+        90,
+        90,
+        1,
+        50,
+        10,
+        1,
+        100,
+        90,
+        90
+      ],
+      "primeira_noite": false,
+      "saida": {
+        "dia": 10,
+        "versao": 1,
+        "janela": {
+          "inicio": 14640,
+          "fim": 16080
+        },
+        "estacao": {
+          "de": "primavera",
+          "para": "verao",
+          "passo_da_ponte": 0
+        },
+        "chances": {
+          "chuva": 45,
+          "forte": 25,
+          "segunda": 25,
+          "vento": {
+            "fraca": 10,
+            "forte": 40,
+            "sem_chuva": 10
+          }
+        },
+        "primeira_noite": false,
+        "episodios": [
+          {
+            "inicio": 15915,
+            "fim": 15975,
+            "duracao_min": 60,
+            "chuva": "fraca",
+            "vento_forte": false,
+            "tipo": "chuva_fraca"
+          },
+          {
+            "inicio": 16035,
+            "fim": 16080,
+            "duracao_min": 45,
+            "chuva": "fraca",
+            "vento_forte": false,
+            "tipo": "chuva_fraca"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a ponte verão → outono no passo 20: a chance de chuva é 42 (o 42 chove, o 43 não)",
+      "dia": 100,
+      "estacao": {
+        "de": "verao",
+        "para": "outono",
+        "passo_da_ponte": 20
+      },
+      "dados": [
+        42,
+        100,
+        50,
+        50,
+        100,
+        100,
+        1,
+        1,
+        1,
+        1
+      ],
+      "primeira_noite": false,
+      "saida": {
+        "dia": 100,
+        "versao": 1,
+        "janela": {
+          "inicio": 144240,
+          "fim": 145680
+        },
+        "estacao": {
+          "de": "verao",
+          "para": "outono",
+          "passo_da_ponte": 20
+        },
+        "chances": {
+          "chuva": 42,
+          "forte": 37,
+          "segunda": 22,
+          "vento": {
+            "fraca": 10,
+            "forte": 50,
+            "sem_chuva": 12
+          }
+        },
+        "primeira_noite": false,
+        "episodios": [
+          {
+            "inicio": 144945,
+            "fim": 145155,
+            "duracao_min": 210,
+            "chuva": "fraca",
+            "vento_forte": false,
+            "tipo": "chuva_fraca"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a ponte verão → outono no passo 20: o 43 não chove",
+      "dia": 100,
+      "estacao": {
+        "de": "verao",
+        "para": "outono",
+        "passo_da_ponte": 20
+      },
+      "dados": [
+        43,
+        100,
+        50,
+        50,
+        100,
+        100,
+        1,
+        1,
+        1,
+        1
+      ],
+      "primeira_noite": false,
+      "saida": {
+        "dia": 100,
+        "versao": 1,
+        "janela": {
+          "inicio": 144240,
+          "fim": 145680
+        },
+        "estacao": {
+          "de": "verao",
+          "para": "outono",
+          "passo_da_ponte": 20
+        },
+        "chances": {
+          "chuva": 42,
+          "forte": 37,
+          "segunda": 22,
+          "vento": {
+            "fraca": 10,
+            "forte": 50,
+            "sem_chuva": 12
+          }
+        },
+        "primeira_noite": false,
+        "episodios": [
+
+        ]
+      }
+    },
+    {
+      "nome": "a primeira noite (DD-12): chuva fraca às 19h por 4 h, sem vento, quaisquer que sejam os outros dados",
+      "dia": 240,
+      "estacao": {
+        "de": "outono",
+        "para": "inverno",
+        "passo_da_ponte": 0
+      },
+      "dados": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "primeira_noite": true,
+      "saida": {
+        "dia": 240,
+        "versao": 1,
+        "janela": {
+          "inicio": 345840,
+          "fim": 347280
+        },
+        "estacao": {
+          "de": "outono",
+          "para": "inverno",
+          "passo_da_ponte": 0
+        },
+        "chances": {
+          "chuva": 55,
+          "forte": 30,
+          "segunda": 30,
+          "vento": {
+            "fraca": 15,
+            "forte": 50,
+            "sem_chuva": 20
+          }
+        },
+        "primeira_noite": true,
+        "episodios": [
+          {
+            "inicio": 346740,
+            "fim": 346980,
+            "duracao_min": 240,
+            "chuva": "fraca",
+            "vento_forte": false,
+            "tipo": "chuva_fraca"
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a primeira noite: o início mais tarde (21h) e a duração mais longa (7 h)",
+      "dia": 240,
+      "estacao": {
+        "de": "outono",
+        "para": "inverno",
+        "passo_da_ponte": 0
+      },
+      "dados": [
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100
+      ],
+      "primeira_noite": true,
+      "saida": {
+        "dia": 240,
+        "versao": 1,
+        "janela": {
+          "inicio": 345840,
+          "fim": 347280
+        },
+        "estacao": {
+          "de": "outono",
+          "para": "inverno",
+          "passo_da_ponte": 0
+        },
+        "chances": {
+          "chuva": 55,
+          "forte": 30,
+          "segunda": 30,
+          "vento": {
+            "fraca": 15,
+            "forte": 50,
+            "sem_chuva": 20
+          }
+        },
+        "primeira_noite": true,
+        "episodios": [
+          {
+            "inicio": 346860,
+            "fim": 347280,
+            "duracao_min": 420,
+            "chuva": "fraca",
+            "vento_forte": false,
+            "tipo": "chuva_fraca"
+          }
+        ]
+      }
+    }
+  ],
+  "leituras": {
+    "episodios": [
+      {
+        "inicio": 432510,
+        "fim": 432720,
+        "duracao_min": 210,
+        "chuva": "fraca",
+        "vento_forte": false,
+        "tipo": "chuva_fraca"
+      },
+      {
+        "inicio": 432900,
+        "fim": 433050,
+        "duracao_min": 150,
+        "chuva": "forte",
+        "vento_forte": true,
+        "tipo": "tempestade"
+      }
+    ],
+    "casos": [
+      {
+        "minuto": 432509,
+        "vigente": null,
+        "proximo": {
+          "inicio": 432510,
+          "fim": 432720,
+          "duracao_min": 210,
+          "chuva": "fraca",
+          "vento_forte": false,
+          "tipo": "chuva_fraca"
+        }
+      },
+      {
+        "minuto": 432510,
+        "vigente": {
+          "inicio": 432510,
+          "fim": 432720,
+          "duracao_min": 210,
+          "chuva": "fraca",
+          "vento_forte": false,
+          "tipo": "chuva_fraca"
+        },
+        "proximo": {
+          "inicio": 432900,
+          "fim": 433050,
+          "duracao_min": 150,
+          "chuva": "forte",
+          "vento_forte": true,
+          "tipo": "tempestade"
+        }
+      },
+      {
+        "minuto": 432719,
+        "vigente": {
+          "inicio": 432510,
+          "fim": 432720,
+          "duracao_min": 210,
+          "chuva": "fraca",
+          "vento_forte": false,
+          "tipo": "chuva_fraca"
+        },
+        "proximo": {
+          "inicio": 432900,
+          "fim": 433050,
+          "duracao_min": 150,
+          "chuva": "forte",
+          "vento_forte": true,
+          "tipo": "tempestade"
+        }
+      },
+      {
+        "minuto": 432720,
+        "vigente": null,
+        "proximo": {
+          "inicio": 432900,
+          "fim": 433050,
+          "duracao_min": 150,
+          "chuva": "forte",
+          "vento_forte": true,
+          "tipo": "tempestade"
+        }
+      },
+      {
+        "minuto": 432900,
+        "vigente": {
+          "inicio": 432900,
+          "fim": 433050,
+          "duracao_min": 150,
+          "chuva": "forte",
+          "vento_forte": true,
+          "tipo": "tempestade"
+        },
+        "proximo": null
+      },
+      {
+        "minuto": 433051,
+        "vigente": null,
+        "proximo": null
+      }
+    ]
+  },
+  "tarefas": [
+    {
+      "chuva": "nenhuma",
+      "vento_forte": false,
+      "saida": {
+        "tipo": "firme",
+        "severo": false,
+        "ao_ar_livre": {
+          "mod_cd": 0,
+          "rendimento_pct": 100,
+          "molha": false,
+          "apaga_chama_exposta": false,
+          "desvantagem": [
+
+          ],
+          "desvantagem_no_trabalho": false
+        },
+        "coberto": {
+          "mod_cd": 0,
+          "rendimento_pct": 100,
+          "molha": false,
+          "apaga_chama_exposta": false,
+          "desvantagem": [
+
+          ],
+          "desvantagem_no_trabalho": false
+        }
+      }
+    },
+    {
+      "chuva": "nenhuma",
+      "vento_forte": true,
+      "saida": {
+        "tipo": "ventania",
+        "severo": false,
+        "ao_ar_livre": {
+          "mod_cd": 0,
+          "rendimento_pct": 100,
+          "molha": false,
+          "apaga_chama_exposta": false,
+          "desvantagem": [
+            "ataque_a_distancia",
+            "percepcao_audicao"
+          ],
+          "desvantagem_no_trabalho": false
+        },
+        "coberto": {
+          "mod_cd": 0,
+          "rendimento_pct": 100,
+          "molha": false,
+          "apaga_chama_exposta": false,
+          "desvantagem": [
+
+          ],
+          "desvantagem_no_trabalho": false
+        }
+      }
+    },
+    {
+      "chuva": "fraca",
+      "vento_forte": false,
+      "saida": {
+        "tipo": "chuva_fraca",
+        "severo": false,
+        "ao_ar_livre": {
+          "mod_cd": 0,
+          "rendimento_pct": 100,
+          "molha": true,
+          "apaga_chama_exposta": false,
+          "desvantagem": [
+
+          ],
+          "desvantagem_no_trabalho": false
+        },
+        "coberto": {
+          "mod_cd": 0,
+          "rendimento_pct": 100,
+          "molha": false,
+          "apaga_chama_exposta": false,
+          "desvantagem": [
+
+          ],
+          "desvantagem_no_trabalho": false
+        }
+      }
+    },
+    {
+      "chuva": "fraca",
+      "vento_forte": true,
+      "saida": {
+        "tipo": "chuva_fraca",
+        "severo": false,
+        "ao_ar_livre": {
+          "mod_cd": 0,
+          "rendimento_pct": 100,
+          "molha": true,
+          "apaga_chama_exposta": false,
+          "desvantagem": [
+            "ataque_a_distancia",
+            "percepcao_audicao"
+          ],
+          "desvantagem_no_trabalho": false
+        },
+        "coberto": {
+          "mod_cd": 0,
+          "rendimento_pct": 100,
+          "molha": false,
+          "apaga_chama_exposta": false,
+          "desvantagem": [
+
+          ],
+          "desvantagem_no_trabalho": false
+        }
+      }
+    },
+    {
+      "chuva": "forte",
+      "vento_forte": false,
+      "saida": {
+        "tipo": "chuva_forte",
+        "severo": false,
+        "ao_ar_livre": {
+          "mod_cd": 0,
+          "rendimento_pct": 100,
+          "molha": true,
+          "apaga_chama_exposta": true,
+          "desvantagem": [
+            "percepcao_visao"
+          ],
+          "desvantagem_no_trabalho": false
+        },
+        "coberto": {
+          "mod_cd": 0,
+          "rendimento_pct": 100,
+          "molha": false,
+          "apaga_chama_exposta": false,
+          "desvantagem": [
+
+          ],
+          "desvantagem_no_trabalho": false
+        }
+      }
+    },
+    {
+      "chuva": "forte",
+      "vento_forte": true,
+      "saida": {
+        "tipo": "tempestade",
+        "severo": true,
+        "ao_ar_livre": {
+          "mod_cd": 0,
+          "rendimento_pct": 100,
+          "molha": true,
+          "apaga_chama_exposta": true,
+          "desvantagem": [
+            "percepcao_visao",
+            "ataque_a_distancia",
+            "percepcao_audicao"
+          ],
+          "desvantagem_no_trabalho": false
+        },
+        "coberto": {
+          "mod_cd": 0,
+          "rendimento_pct": 100,
+          "molha": false,
+          "apaga_chama_exposta": false,
+          "desvantagem": [
+
+          ],
+          "desvantagem_no_trabalho": false
+        }
+      }
+    }
+  ],
+  "dia_da_chegada": [
+    {
+      "minuto": 240,
+      "dia": 0
+    },
+    {
+      "minuto": 1139,
+      "dia": 0
+    },
+    {
+      "minuto": 1140,
+      "dia": 1
+    },
+    {
+      "minuto": 1679,
+      "dia": 1
+    },
+    {
+      "minuto": 1680,
+      "dia": 1
+    },
+    {
+      "minuto": 345720,
+      "dia": 240
+    },
+    {
+      "minuto": 346739,
+      "dia": 240
+    },
+    {
+      "minuto": 346740,
+      "dia": 241
+    }
+  ],
+  "dia_do_clima": [
+    {
+      "minuto": 0,
+      "dia": -1,
+      "janela": {
+        "inicio": -1200,
+        "fim": 240
+      }
+    },
+    {
+      "minuto": 239,
+      "dia": -1,
+      "janela": {
+        "inicio": -1200,
+        "fim": 240
+      }
+    },
+    {
+      "minuto": 240,
+      "dia": 0,
+      "janela": {
+        "inicio": 240,
+        "fim": 1680
+      }
+    },
+    {
+      "minuto": 1679,
+      "dia": 0,
+      "janela": {
+        "inicio": 240,
+        "fim": 1680
+      }
+    },
+    {
+      "minuto": 1680,
+      "dia": 1,
+      "janela": {
+        "inicio": 1680,
+        "fim": 3120
+      }
+    },
+    {
+      "minuto": 345720,
+      "dia": 239,
+      "janela": {
+        "inicio": 344400,
+        "fim": 345840
+      }
+    },
+    {
+      "minuto": 345960,
+      "dia": 240,
+      "janela": {
+        "inicio": 345840,
+        "fim": 347280
+      }
+    }
+  ]
+}

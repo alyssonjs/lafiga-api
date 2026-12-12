@@ -22,6 +22,14 @@ namespace :mundo do
     ProcessoRelogio.new.ronda
   end
 
+  # O CATÁLOGO da coleta e do crafting pessoal (L1.12): os itens e as receitas sem oficina de `config/mundo/coleta.json`.
+  # Vale em todo ambiente; rodar de novo atualiza o que mudou no arquivo e não duplica.
+  desc 'Semeia (ou atualiza) os itens e as receitas da coleta e do crafting pessoal (config/mundo/coleta.json).'
+  task semear_coleta: :environment do
+    itens = Sobreviventes::CatalogoDaColeta.semeia!
+    puts "coleta: #{itens.size} itens, #{CraftingRecipe.pessoais.count} receitas sem oficina"
+  end
+
   # O SEED DE DEV de Argoba (L1.1 e L1.2): o relógio do grupo, se ainda não tem (ao meio-dia, como o
   # `POST /dev/mundos`), a campanha de Argoba (`Campanhas::Inicia`) e a casca do mapa do assentamento
   # (`MapaBlocos::Casca`, sem blocos: o protótipo os envia). Rodar de novo não duplica nem desfaz. Também aponta a fauna

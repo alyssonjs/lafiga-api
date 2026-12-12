@@ -5,7 +5,7 @@ require 'set'
 # O PROCESSO `relogio` (09/10; L0.5, plano B1): o laço que faz as vilas andarem sozinhas, com ou sem gente online.
 # Roda no serviço `relogio` do `deploy/docker-compose.prod.yml` (`bin/rails mundo:relogio`).
 #
-# - A cada 5 s (`TIQUE`), a pista rápida: o combate automático entra aqui no L4.6. Por ora, nada.
+# - A cada 5 s (`TIQUE`), a pista rápida: a matilha age e a onda da 1ª defesa (R5) anda; o evento `bichos` sai (MW3).
 # - A cada 15 s (`TIQUES_POR_RONDA`), uma ronda dos mundos (`Mundo::Ronda`): 10 minutos de jogo no fator 40.
 # - Para no SIGTERM/SIGINT (o `docker stop`), ao fim do tique em curso.
 # - Uma ronda que falha não derruba o laço. O evento que segura um mundo é avisado uma vez por processo.
@@ -54,8 +54,23 @@ class ProcessoRelogio
     nil
   end
 
-  # L4.6: os turnos da IA no combate automático
-  def pista_rapida; end
+  def pista_rapida
+    Rails.application.reloader.wrap do
+      ActiveRecord::Base.connection.verify!
+      agora = @agora.call
+      Sobreviventes::Matilha.tique!(agora: agora)
+      Sobreviventes::Defesa.tique!(agora: agora)
+      Sobreviventes::ProvaDaArma.tique!(agora: agora)
+      Sobreviventes::Companheiro.tique!(agora: agora)
+      # (doc 52 C1) a fauna dos territórios nos blocos que ainda não a têm (os mundos de antes não reenviam o chão)
+      Servidores::Fauna.tique!(agora: agora)
+      # MW3: o passo dos bichos sai a todas as telas do mapa de uma vez
+      Servidores::Bichos.publica_online!(agora: agora)
+    end
+  rescue StandardError => e
+    @saida.puts "[relogio] a pista rápida falhou: #{e.class}: #{e.message}"
+    nil
+  end
 
   private
 

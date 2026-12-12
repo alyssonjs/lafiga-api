@@ -75,6 +75,14 @@ module Api::V1::Player::Combat
 
       return forbidden! unless authorized_to_respond?(current, respond_params)
 
+      # Doc 32, item 3: vencido o prazo da reação, vale "não reagiu". O "sim"
+      # atrasado é recusado; o "não" segue (é o que o front manda ao zerar).
+      if ::Combat::InteractionService.reaction_deadline_expired?(current) &&
+         ::Combat::InteractionService.accepting_response?(current, respond_params)
+        return render(json: { error: 'o prazo da reação acabou: vale "não reagiu"', code: 'reaction_expired' },
+                      status: :conflict)
+      end
+
       return respond_opportunity_attack(current) if current['kind'] == ::Combat::InteractionService::KIND_OPPORTUNITY_ATTACK
       return respond_hostile_casting(current) if current['kind'] == ::Combat::InteractionService::KIND_HOSTILE_CASTING
       return respond_target_consent(current) if current['kind'] == ::Combat::InteractionService::KIND_TARGET_CONSENT

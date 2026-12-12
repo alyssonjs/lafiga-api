@@ -1,0 +1,78 @@
+{
+  "_sobre": "Os casos da coleta e do crafting pessoal (L1.12; sobrevivencia.md §4.9, §4.10 e §4.12; o DMG p. 111), os mesmos no RSpec (spec/services/sobreviventes/coleta_spec.rb, Sobreviventes::Coleta) e no Vitest (front-lafiga/src/jogo/regras/coleta.bdd.test.ts). Fica em config/ porque o contêiner do front só enxerga api/config (/api-canonical). O dado vem fixo (o natural do d20 e o d6 do rendimento); a exaustão tira 2 de todo d20 por nível (RC-15). As receitas são as de coleta.json, pelo nome do item que sai.",
+  "forrageio": [
+    { "nome": "mata (farta, CD 10): 7 + SAB 1 + proficiência 2 = 10 passa; 1d6 4 + 1 = 5 porções",
+      "entrada": { "natural": 7, "d6": 4, "mod_sab": 1, "proficiente": true, "proficiencia": 2, "exaustao": 0, "zona": "mata" },
+      "esperado": { "abundancia": "farta", "cd": 10, "total": 10, "sucesso": true, "porcoes": 5, "da": { "fruta": 3, "raiz": 2 } } },
+    { "nome": "planície (escassa, CD 15): o 12 com SAB 1 e a proficiência dá 15 e passa no limite",
+      "entrada": { "natural": 12, "d6": 1, "mod_sab": 1, "proficiente": true, "proficiencia": 2, "exaustao": 0, "zona": "planicie" },
+      "esperado": { "abundancia": "escassa", "cd": 15, "total": 15, "sucesso": true, "porcoes": 2, "da": { "fruta": 1, "raiz": 1 } } },
+    { "nome": "planície: o 11 dá 14 e falha; nada sai",
+      "entrada": { "natural": 11, "d6": 6, "mod_sab": 1, "proficiente": true, "proficiencia": 2, "exaustao": 0, "zona": "planicie" },
+      "esperado": { "abundancia": "escassa", "cd": 15, "total": 14, "sucesso": false, "porcoes": 0, "da": {} } },
+    { "nome": "serra (quase nada, CD 20): o 20 natural não passa sozinho (SAB 8, sem proficiência: 19)",
+      "entrada": { "natural": 20, "d6": 6, "mod_sab": -1, "proficiente": false, "proficiencia": 2, "exaustao": 0, "zona": "serra" },
+      "esperado": { "abundancia": "quase_nada", "cd": 20, "total": 19, "sucesso": false, "porcoes": 0, "da": {} } },
+    { "nome": "a exaustão 2 tira 4: o 11 com SAB 1 e a proficiência vira 10 na mata e passa",
+      "entrada": { "natural": 11, "d6": 3, "mod_sab": 1, "proficiente": true, "proficiencia": 2, "exaustao": 2, "zona": "mataFechada" },
+      "esperado": { "abundancia": "farta", "cd": 10, "total": 10, "sucesso": true, "porcoes": 4, "da": { "fruta": 2, "raiz": 2 } } },
+    { "nome": "SAB 8: o 1 no d6 menos 1 ainda dá a porção mínima (só a fruta)",
+      "entrada": { "natural": 15, "d6": 1, "mod_sab": -1, "proficiente": true, "proficiencia": 2, "exaustao": 0, "zona": "mata" },
+      "esperado": { "abundancia": "farta", "cd": 10, "total": 16, "sucesso": true, "porcoes": 1, "da": { "fruta": 1 } } },
+    { "nome": "a moldura (quase nada): 17 + 1 + 2 = 20 passa; 6 + 1 = 7 porções",
+      "entrada": { "natural": 17, "d6": 6, "mod_sab": 1, "proficiente": true, "proficiencia": 2, "exaustao": 0, "zona": "moldura" },
+      "esperado": { "abundancia": "quase_nada", "cd": 20, "total": 20, "sucesso": true, "porcoes": 7, "da": { "fruta": 4, "raiz": 3 } } }
+  ],
+  "fabrica": [
+    { "nome": "pedra + pedra → lasca",
+      "entrada": { "receita": "lasca-de-pedra", "inventario": { "pedra": 2 } },
+      "esperado": { "pode": true, "gasta": { "pedra": 2 }, "falta": {}, "alternativa": null } },
+    { "nome": "a lança: falta a fibra",
+      "entrada": { "receita": "lanca-de-pedra", "inventario": { "graveto": 1, "lasca-de-pedra": 1 } },
+      "esperado": { "pode": false, "gasta": { "fibra": 1, "graveto": 1, "lasca-de-pedra": 1 }, "falta": { "fibra": 1 }, "alternativa": null } },
+    { "nome": "a fogueira com 6 gravetos (a primeira alternativa), mesmo com lenha",
+      "entrada": { "receita": "fogueira-montada", "inventario": { "graveto": 6, "lenha": 3, "pedra": 2 } },
+      "esperado": { "pode": true, "gasta": { "graveto": 6, "pedra": 2 }, "falta": {}, "alternativa": 0 } },
+    { "nome": "a fogueira sem gravetos que bastem: as 3 lenhas",
+      "entrada": { "receita": "fogueira-montada", "inventario": { "graveto": 2, "lenha": 3, "pedra": 2 } },
+      "esperado": { "pode": true, "gasta": { "lenha": 3, "pedra": 2 }, "falta": {}, "alternativa": 1 } },
+    { "nome": "a fogueira sem nenhuma alternativa: a falta conta a primeira",
+      "entrada": { "receita": "fogueira-montada", "inventario": { "graveto": 2, "pedra": 1 } },
+      "esperado": { "pode": false, "gasta": { "graveto": 6, "pedra": 2 }, "falta": { "graveto": 4, "pedra": 1 }, "alternativa": 0 } },
+    { "nome": "a corda gasta 5 fibras; a sobra fica",
+      "entrada": { "receita": "corda-de-fibra", "inventario": { "fibra": 7, "pedra": 1 } },
+      "esperado": { "pode": true, "gasta": { "fibra": 5 }, "falta": {}, "alternativa": null } }
+  ],
+  "carga": [
+    { "nome": "FOR 15 leva 105 kg: chegar a 105 kg cabe", "entrada": { "peso_g": 100000, "mais_g": 5000, "forca": 15 },
+      "esperado": { "carga_max_g": 105000, "cabe": true } },
+    { "nome": "um grama a mais não cabe", "entrada": { "peso_g": 100000, "mais_g": 5001, "forca": 15 },
+      "esperado": { "carga_max_g": 105000, "cabe": false } },
+    { "nome": "o que alivia sempre cabe, mesmo acima da carga", "entrada": { "peso_g": 120000, "mais_g": -500, "forca": 15 },
+      "esperado": { "carga_max_g": 105000, "cabe": true } },
+    { "nome": "FOR 8 leva 56 kg", "entrada": { "peso_g": 55000, "mais_g": 1500, "forca": 8 },
+      "esperado": { "carga_max_g": 56000, "cabe": false } }
+  ],
+  "minutos": [
+    { "nome": "a lasca (10 s reais) no fator 40: 6,7 → 7 min de jogo", "entrada": { "tempo_s": 10, "fator": 40 }, "esperado": 7 },
+    { "nome": "a fogueira (20 s) no fator 40: 13,3 → 14", "entrada": { "tempo_s": 20, "fator": 40 }, "esperado": 14 },
+    { "nome": "o alpendre (60 s) no fator 40: 40", "entrada": { "tempo_s": 60, "fator": 40 }, "esperado": 40 },
+    { "nome": "no fator 1, 15 s ainda é 1 min (o mínimo)", "entrada": { "tempo_s": 15, "fator": 1 }, "esperado": 1 }
+  ],
+  "volta": [
+    { "nome": "os galhos voltam em 1 dia de jogo", "entrada": { "coletavel": "galhos_no_chao", "minuto": 1000 }, "esperado": 2440 },
+    { "nome": "o arbusto de frutas em 3 dias", "entrada": { "coletavel": "arbusto_de_frutas", "minuto": 0 }, "esperado": 4320 },
+    { "nome": "o tronco caído em 4 dias", "entrada": { "coletavel": "tronco_caido", "minuto": 720 }, "esperado": 6480 }
+  ],
+  "extracao": [
+    { "nome": "o pinheiro com o machado: no sucesso do teste, o máximo (5 lenhas)", "entrada": { "tipo": "arvore", "variante": "pinheiro", "sucesso": true }, "esperado": { "lenha": 5 } },
+    { "nome": "a árvore jovem na falha do teste: o mínimo (1 lenha)", "entrada": { "tipo": "arvore", "variante": "jovem", "sucesso": false }, "esperado": { "lenha": 1 } },
+    { "nome": "a pedra média com a picareta: 3 pedras no sucesso", "entrada": { "tipo": "pedra", "variante": "media", "sucesso": true }, "esperado": { "pedra": 3 } },
+    { "nome": "a anciã não se corta, nem com machado", "entrada": { "tipo": "arvore", "variante": "anciao", "sucesso": true }, "esperado": { "recusa": "a anciã não se corta" } }
+  ],
+  "cava": [
+    { "nome": "a terra lavrada dá terra (3 no sucesso)", "entrada": { "chao": "lavrada", "sucesso": true }, "esperado": { "terra": 3 } },
+    { "nome": "a areia dá 1 areia na falha do teste", "entrada": { "chao": "areia", "sucesso": false }, "esperado": { "areia": 1 } },
+    { "nome": "a grama não se cava", "entrada": { "chao": "grama", "sucesso": true }, "esperado": null }
+  ]
+}

@@ -1,0 +1,1033 @@
+{
+  "_sobre": "Os casos da FAUNA (doc 52 C1.2): o sorteio do gerador (o lpcSorteio.ts, portado bit a bit), o território de cada espécie (o lado da grade, a capacidade e o candidato do quadrado) e a população num minuto do mundo (o dia × 1440 + o minuto do dia; o ano tem 480 dias, 120 por estação a partir da primavera). Os mesmos no RSpec (spec/services/sobreviventes/populacao_da_fauna_spec.rb) e no Vitest (front-lafiga/src/jogo/regras/populacaoDaFauna.bdd.test.ts). As fichas são as do caca.json.",
+  "sorteio": [
+    {
+      "sistema": "fauna:cervo:c",
+      "col": 0,
+      "lin": 0,
+      "semente": 1,
+      "valor": 0.6962682018056512
+    },
+    {
+      "sistema": "fauna:cervo:bando",
+      "col": 3,
+      "lin": 7,
+      "semente": 1,
+      "valor": 0.555086069740355
+    },
+    {
+      "sistema": "fauna:urso-pardo:acorda",
+      "col": 2,
+      "lin": 5,
+      "semente": 123456789,
+      "valor": 0.07325507095083594
+    },
+    {
+      "sistema": "caca",
+      "col": 1000,
+      "lin": 2000,
+      "semente": 4294967295,
+      "valor": 0.18693701433949172
+    }
+  ],
+  "territorio": [
+    {
+      "especie": "cervo",
+      "gx": 2,
+      "gy": 1,
+      "semente": 1,
+      "lado": 60,
+      "capacidade": 5,
+      "candidato": [
+        157,
+        111
+      ]
+    },
+    {
+      "especie": "javali",
+      "gx": 2,
+      "gy": 1,
+      "semente": 1,
+      "lado": 80,
+      "capacidade": 6,
+      "candidato": [
+        201,
+        125
+      ]
+    },
+    {
+      "especie": "urso-pardo",
+      "gx": 2,
+      "gy": 1,
+      "semente": 1,
+      "lado": 240,
+      "capacidade": 1,
+      "candidato": [
+        530,
+        399
+      ]
+    },
+    {
+      "especie": "cobra",
+      "gx": 2,
+      "gy": 1,
+      "semente": 1,
+      "lado": 42,
+      "capacidade": 1,
+      "candidato": [
+        117,
+        45
+      ]
+    }
+  ],
+  "populacao": [
+    {
+      "nome": "urso-negro no inverno: hiberna",
+      "entrada": {
+        "especie": "urso-negro",
+        "gx": 3,
+        "gy": 4,
+        "semente": 1,
+        "minuto": 576720
+      },
+      "espera": {
+        "quantos": 1,
+        "filhotes": 0,
+        "hibernando": true,
+        "acordado": false,
+        "deitado": false,
+        "temperamento": "neutro",
+        "alerta_cel": 6,
+        "carne": 1,
+        "banha": 1
+      }
+    },
+    {
+      "nome": "urso-negro no verão, ao meio-dia: fora (diurno)",
+      "entrada": {
+        "especie": "urso-negro",
+        "gx": 3,
+        "gy": 4,
+        "semente": 1,
+        "minuto": 216720
+      },
+      "espera": {
+        "quantos": 1,
+        "filhotes": 0,
+        "hibernando": false,
+        "acordado": true,
+        "deitado": false,
+        "temperamento": "neutro",
+        "alerta_cel": 6,
+        "carne": 1,
+        "banha": 1
+      }
+    },
+    {
+      "nome": "cervo no verão, ao meio-dia: deitado no abrigo (crepuscular)",
+      "entrada": {
+        "especie": "cervo",
+        "gx": 3,
+        "gy": 4,
+        "semente": 1,
+        "minuto": 216720
+      },
+      "espera": {
+        "quantos": 4,
+        "filhotes": 0,
+        "hibernando": false,
+        "acordado": false,
+        "deitado": true,
+        "temperamento": "passivo",
+        "alerta_cel": 6,
+        "carne": 1,
+        "banha": 1
+      }
+    },
+    {
+      "nome": "cervo no verão, às 18 h: fora",
+      "entrada": {
+        "especie": "cervo",
+        "gx": 3,
+        "gy": 4,
+        "semente": 1,
+        "minuto": 217080
+      },
+      "espera": {
+        "quantos": 4,
+        "filhotes": 0,
+        "hibernando": false,
+        "acordado": true,
+        "deitado": false,
+        "temperamento": "passivo",
+        "alerta_cel": 6,
+        "carne": 1,
+        "banha": 1
+      }
+    },
+    {
+      "nome": "cervo na primavera: os filhotes e o humor neutro",
+      "entrada": {
+        "especie": "cervo",
+        "gx": 3,
+        "gy": 4,
+        "semente": 1,
+        "minuto": 15480
+      },
+      "espera": {
+        "quantos": 4,
+        "filhotes": 2,
+        "hibernando": false,
+        "acordado": true,
+        "deitado": false,
+        "temperamento": "neutro",
+        "alerta_cel": 6,
+        "carne": 1,
+        "banha": 1
+      }
+    },
+    {
+      "nome": "cobra no começo da primavera (dia 6 < sai 20): ainda na toca",
+      "entrada": {
+        "especie": "cobra",
+        "gx": 3,
+        "gy": 4,
+        "semente": 1,
+        "minuto": 7920
+      },
+      "espera": {
+        "quantos": 1,
+        "filhotes": 0,
+        "hibernando": true,
+        "acordado": false,
+        "deitado": false,
+        "temperamento": "neutro",
+        "alerta_cel": 2,
+        "carne": 1,
+        "banha": 1
+      }
+    },
+    {
+      "nome": "cobra na primavera, dia 31: fora",
+      "entrada": {
+        "especie": "cobra",
+        "gx": 3,
+        "gy": 4,
+        "semente": 1,
+        "minuto": 43920
+      },
+      "espera": {
+        "quantos": 1,
+        "filhotes": 0,
+        "hibernando": false,
+        "acordado": true,
+        "deitado": false,
+        "temperamento": "neutro",
+        "alerta_cel": 2,
+        "carne": 1,
+        "banha": 1
+      }
+    },
+    {
+      "nome": "raposa no inverno, ao meio-dia: fora também de dia",
+      "entrada": {
+        "especie": "raposa",
+        "gx": 3,
+        "gy": 4,
+        "semente": 1,
+        "minuto": 576720
+      },
+      "espera": {
+        "quantos": 1,
+        "filhotes": 0,
+        "hibernando": false,
+        "acordado": true,
+        "deitado": false,
+        "temperamento": "passivo",
+        "alerta_cel": 5,
+        "carne": 1,
+        "banha": 1
+      }
+    },
+    {
+      "nome": "raposa no verão, ao meio-dia: deitada",
+      "entrada": {
+        "especie": "raposa",
+        "gx": 3,
+        "gy": 4,
+        "semente": 1,
+        "minuto": 216720
+      },
+      "espera": {
+        "quantos": 1,
+        "filhotes": 0,
+        "hibernando": false,
+        "acordado": false,
+        "deitado": true,
+        "temperamento": "passivo",
+        "alerta_cel": 5,
+        "carne": 1,
+        "banha": 1
+      }
+    },
+    {
+      "nome": "javali na primavera: o alerta +2 e os filhotes",
+      "entrada": {
+        "especie": "javali",
+        "gx": 3,
+        "gy": 4,
+        "semente": 1,
+        "minuto": 14760
+      },
+      "espera": {
+        "quantos": 6,
+        "filhotes": 2,
+        "hibernando": false,
+        "acordado": true,
+        "deitado": false,
+        "temperamento": "neutro",
+        "alerta_cel": 7,
+        "carne": 1,
+        "banha": 1
+      }
+    },
+    {
+      "nome": "coelho na primavera: o bando dobra",
+      "entrada": {
+        "especie": "coelho",
+        "gx": 3,
+        "gy": 4,
+        "semente": 1,
+        "minuto": 14760
+      },
+      "espera": {
+        "quantos": 4,
+        "filhotes": 0,
+        "hibernando": false,
+        "acordado": true,
+        "deitado": false,
+        "temperamento": "passivo",
+        "alerta_cel": 3,
+        "carne": 1,
+        "banha": 1
+      }
+    },
+    {
+      "nome": "coelho no inverno: metade (no mínimo 1)",
+      "entrada": {
+        "especie": "coelho",
+        "gx": 3,
+        "gy": 4,
+        "semente": 1,
+        "minuto": 576360
+      },
+      "espera": {
+        "quantos": 1,
+        "filhotes": 0,
+        "hibernando": false,
+        "acordado": true,
+        "deitado": false,
+        "temperamento": "passivo",
+        "alerta_cel": 3,
+        "carne": 1,
+        "banha": 1
+      }
+    }
+  ],
+  "trilha": [
+    {
+      "nome": "cervo no verão, às 20 h",
+      "entrada": {
+        "especie": "cervo",
+        "gx": 3,
+        "gy": 4,
+        "semente": 1,
+        "minuto": 217200,
+        "horas": 96
+      },
+      "espera": {
+        "total": 473,
+        "primeiras": [
+          {
+            "col": 221,
+            "lin": 286,
+            "idadeMin": 0,
+            "dc": 1,
+            "dl": 0
+          },
+          {
+            "col": 220,
+            "lin": 286,
+            "idadeMin": 2,
+            "dc": 1,
+            "dl": 0
+          },
+          {
+            "col": 219,
+            "lin": 286,
+            "idadeMin": 3,
+            "dc": 1,
+            "dl": 0
+          },
+          {
+            "col": 218,
+            "lin": 286,
+            "idadeMin": 4,
+            "dc": 1,
+            "dl": 0
+          },
+          {
+            "col": 217,
+            "lin": 286,
+            "idadeMin": 5,
+            "dc": 1,
+            "dl": 0
+          }
+        ],
+        "ultimas": [
+          {
+            "col": 228,
+            "lin": 279,
+            "idadeMin": 5180,
+            "dc": -1,
+            "dl": 1
+          },
+          {
+            "col": 229,
+            "lin": 278,
+            "idadeMin": 5182,
+            "dc": -1,
+            "dl": 1
+          },
+          {
+            "col": 230,
+            "lin": 277,
+            "idadeMin": 5185,
+            "dc": -1,
+            "dl": 1
+          },
+          {
+            "col": 231,
+            "lin": 276,
+            "idadeMin": 5188,
+            "dc": -1,
+            "dl": 1
+          },
+          {
+            "col": 232,
+            "lin": 275,
+            "idadeMin": 5190,
+            "dc": -1,
+            "dl": 1
+          }
+        ]
+      }
+    },
+    {
+      "nome": "cervo no inverno, ao meio-dia (a hora de antes ainda conta)",
+      "entrada": {
+        "especie": "cervo",
+        "gx": 3,
+        "gy": 4,
+        "semente": 1,
+        "minuto": 576720,
+        "horas": 96
+      },
+      "espera": {
+        "total": 470,
+        "primeiras": [
+          {
+            "col": 221,
+            "lin": 286,
+            "idadeMin": 240,
+            "dc": 0,
+            "dl": -1
+          },
+          {
+            "col": 221,
+            "lin": 287,
+            "idadeMin": 245,
+            "dc": 1,
+            "dl": -1
+          },
+          {
+            "col": 220,
+            "lin": 288,
+            "idadeMin": 249,
+            "dc": 0,
+            "dl": -1
+          },
+          {
+            "col": 220,
+            "lin": 289,
+            "idadeMin": 253,
+            "dc": 1,
+            "dl": -1
+          },
+          {
+            "col": 219,
+            "lin": 290,
+            "idadeMin": 258,
+            "dc": 0,
+            "dl": -1
+          }
+        ],
+        "ultimas": [
+          {
+            "col": 210,
+            "lin": 285,
+            "idadeMin": 5420,
+            "dc": 1,
+            "dl": 0
+          },
+          {
+            "col": 209,
+            "lin": 285,
+            "idadeMin": 5422,
+            "dc": 1,
+            "dl": 1
+          },
+          {
+            "col": 206,
+            "lin": 284,
+            "idadeMin": 5427,
+            "dc": 1,
+            "dl": 0
+          },
+          {
+            "col": 205,
+            "lin": 284,
+            "idadeMin": 5429,
+            "dc": 1,
+            "dl": 0
+          },
+          {
+            "col": 204,
+            "lin": 284,
+            "idadeMin": 5430,
+            "dc": 1,
+            "dl": 0
+          }
+        ]
+      }
+    },
+    {
+      "nome": "javali na primavera, semente de 32 bits",
+      "entrada": {
+        "especie": "javali",
+        "gx": 2,
+        "gy": 5,
+        "semente": 4294967295,
+        "minuto": 57960,
+        "horas": 96
+      },
+      "espera": {
+        "total": 298,
+        "primeiras": [
+          {
+            "col": 187,
+            "lin": 475,
+            "idadeMin": 0,
+            "dc": -1,
+            "dl": 1
+          },
+          {
+            "col": 187,
+            "lin": 474,
+            "idadeMin": 2,
+            "dc": 0,
+            "dl": 1
+          },
+          {
+            "col": 187,
+            "lin": 473,
+            "idadeMin": 4,
+            "dc": 0,
+            "dl": 1
+          },
+          {
+            "col": 187,
+            "lin": 472,
+            "idadeMin": 6,
+            "dc": 0,
+            "dl": 1
+          },
+          {
+            "col": 187,
+            "lin": 471,
+            "idadeMin": 8,
+            "dc": 0,
+            "dl": 1
+          }
+        ],
+        "ultimas": [
+          {
+            "col": 205,
+            "lin": 460,
+            "idadeMin": 5669,
+            "dc": -1,
+            "dl": 1
+          },
+          {
+            "col": 206,
+            "lin": 459,
+            "idadeMin": 5670,
+            "dc": -1,
+            "dl": 1
+          },
+          {
+            "col": 182,
+            "lin": 468,
+            "idadeMin": 5724,
+            "dc": 1,
+            "dl": 1
+          },
+          {
+            "col": 181,
+            "lin": 467,
+            "idadeMin": 5727,
+            "dc": 1,
+            "dl": 1
+          },
+          {
+            "col": 180,
+            "lin": 466,
+            "idadeMin": 5730,
+            "dc": 1,
+            "dl": 1
+          }
+        ]
+      }
+    },
+    {
+      "nome": "urso-negro no verão",
+      "entrada": {
+        "especie": "urso-negro",
+        "gx": 1,
+        "gy": 1,
+        "semente": 1,
+        "minuto": 216600,
+        "horas": 96
+      },
+      "espera": {
+        "total": 1028,
+        "primeiras": [
+          {
+            "col": 220,
+            "lin": 268,
+            "idadeMin": 0,
+            "dc": 0,
+            "dl": 1
+          },
+          {
+            "col": 220,
+            "lin": 267,
+            "idadeMin": 1,
+            "dc": -1,
+            "dl": 1
+          },
+          {
+            "col": 221,
+            "lin": 266,
+            "idadeMin": 2,
+            "dc": 0,
+            "dl": 1
+          },
+          {
+            "col": 221,
+            "lin": 265,
+            "idadeMin": 3,
+            "dc": 0,
+            "dl": 1
+          },
+          {
+            "col": 221,
+            "lin": 264,
+            "idadeMin": 4,
+            "dc": -1,
+            "dl": 1
+          }
+        ],
+        "ultimas": [
+          {
+            "col": 232,
+            "lin": 241,
+            "idadeMin": 5727,
+            "dc": 0,
+            "dl": 1
+          },
+          {
+            "col": 232,
+            "lin": 240,
+            "idadeMin": 5728,
+            "dc": -1,
+            "dl": 1
+          },
+          {
+            "col": 233,
+            "lin": 239,
+            "idadeMin": 5729,
+            "dc": 0,
+            "dl": 1
+          },
+          {
+            "col": 233,
+            "lin": 238,
+            "idadeMin": 5730,
+            "dc": 0,
+            "dl": 1
+          },
+          {
+            "col": 226,
+            "lin": 253,
+            "idadeMin": 5745,
+            "dc": 0,
+            "dl": -1
+          }
+        ]
+      }
+    },
+    {
+      "nome": "urso-negro no inverno: hiberna, sem pegada",
+      "entrada": {
+        "especie": "urso-negro",
+        "gx": 1,
+        "gy": 1,
+        "semente": 1,
+        "minuto": 576600,
+        "horas": 96
+      },
+      "espera": {
+        "total": 0,
+        "primeiras": [
+
+        ],
+        "ultimas": [
+
+        ]
+      }
+    },
+    {
+      "nome": "coelho no começo do mundo (a janela começa em hora negativa)",
+      "entrada": {
+        "especie": "coelho",
+        "gx": 3,
+        "gy": 4,
+        "semente": 1,
+        "minuto": 480,
+        "horas": 96
+      },
+      "espera": {
+        "total": 25,
+        "primeiras": [
+          {
+            "col": 216,
+            "lin": 275,
+            "idadeMin": 0,
+            "dc": 0,
+            "dl": 1
+          },
+          {
+            "col": 216,
+            "lin": 274,
+            "idadeMin": 5,
+            "dc": 0,
+            "dl": 1
+          },
+          {
+            "col": 216,
+            "lin": 273,
+            "idadeMin": 9,
+            "dc": 0,
+            "dl": 1
+          },
+          {
+            "col": 216,
+            "lin": 272,
+            "idadeMin": 13,
+            "dc": 1,
+            "dl": 1
+          },
+          {
+            "col": 215,
+            "lin": 271,
+            "idadeMin": 18,
+            "dc": 0,
+            "dl": 1
+          }
+        ],
+        "ultimas": [
+          {
+            "col": 218,
+            "lin": 280,
+            "idadeMin": 139,
+            "dc": 0,
+            "dl": -1
+          },
+          {
+            "col": 218,
+            "lin": 281,
+            "idadeMin": 143,
+            "dc": -1,
+            "dl": -1
+          },
+          {
+            "col": 219,
+            "lin": 282,
+            "idadeMin": 147,
+            "dc": 0,
+            "dl": -1
+          },
+          {
+            "col": 219,
+            "lin": 283,
+            "idadeMin": 150,
+            "dc": 0,
+            "dl": -1
+          },
+          {
+            "col": 217,
+            "lin": 279,
+            "idadeMin": 165,
+            "dc": 0,
+            "dl": 1
+          }
+        ]
+      }
+    },
+    {
+      "nome": "coelho no verão, janela de 12 h",
+      "entrada": {
+        "especie": "coelho",
+        "gx": 3,
+        "gy": 4,
+        "semente": 123456789,
+        "minuto": 216420,
+        "horas": 12
+      },
+      "espera": {
+        "total": 23,
+        "primeiras": [
+          {
+            "col": 226,
+            "lin": 293,
+            "idadeMin": 0,
+            "dc": -1,
+            "dl": -1
+          },
+          {
+            "col": 225,
+            "lin": 294,
+            "idadeMin": 30,
+            "dc": 1,
+            "dl": -1
+          },
+          {
+            "col": 225,
+            "lin": 292,
+            "idadeMin": 65,
+            "dc": 0,
+            "dl": 1
+          },
+          {
+            "col": 225,
+            "lin": 291,
+            "idadeMin": 70,
+            "dc": 1,
+            "dl": 1
+          },
+          {
+            "col": 224,
+            "lin": 290,
+            "idadeMin": 75,
+            "dc": 1,
+            "dl": 1
+          }
+        ],
+        "ultimas": [
+          {
+            "col": 224,
+            "lin": 299,
+            "idadeMin": 683,
+            "dc": 0,
+            "dl": -1
+          },
+          {
+            "col": 224,
+            "lin": 300,
+            "idadeMin": 687,
+            "dc": 0,
+            "dl": -1
+          },
+          {
+            "col": 224,
+            "lin": 301,
+            "idadeMin": 690,
+            "dc": 0,
+            "dl": -1
+          },
+          {
+            "col": 225,
+            "lin": 299,
+            "idadeMin": 698,
+            "dc": 0,
+            "dl": 1
+          },
+          {
+            "col": 226,
+            "lin": 295,
+            "idadeMin": 713,
+            "dc": 0,
+            "dl": 1
+          }
+        ]
+      }
+    }
+  ],
+  "rastro": [
+    {
+      "nome": "grama, recém-pisada",
+      "entrada": {
+        "chao": "grama",
+        "idade_min": 30
+      },
+      "espera": 15
+    },
+    {
+      "nome": "areia é mole",
+      "entrada": {
+        "chao": "areia",
+        "idade_min": 30
+      },
+      "espera": 10
+    },
+    {
+      "nome": "rocha é dura",
+      "entrada": {
+        "chao": "rocha",
+        "idade_min": 30
+      },
+      "espera": 20
+    },
+    {
+      "nome": "água funda não guarda",
+      "entrada": {
+        "chao": "agua_funda",
+        "idade_min": 30
+      },
+      "espera": null
+    },
+    {
+      "nome": "+5 por dia: 2 dias na grama",
+      "entrada": {
+        "chao": "grama",
+        "idade_min": 2890
+      },
+      "espera": 25
+    },
+    {
+      "nome": "sangue facilita",
+      "entrada": {
+        "chao": "terra",
+        "idade_min": 60,
+        "sangue": true
+      },
+      "espera": 10
+    },
+    {
+      "nome": "chuva sobre a pegada velha",
+      "entrada": {
+        "chao": "grama",
+        "idade_min": 600,
+        "clima": "chuva",
+        "desde_o_clima_min": 300
+      },
+      "espera": 20
+    },
+    {
+      "nome": "chuva não pesa na pegada nova",
+      "entrada": {
+        "chao": "grama",
+        "idade_min": 100,
+        "clima": "chuva",
+        "desde_o_clima_min": 300
+      },
+      "espera": 15
+    },
+    {
+      "nome": "neve apaga a pegada velha",
+      "entrada": {
+        "chao": "grama",
+        "idade_min": 600,
+        "clima": "neve",
+        "desde_o_clima_min": 300
+      },
+      "espera": null
+    },
+    {
+      "nome": "neve dá chão mole à pegada nova",
+      "entrada": {
+        "chao": "rocha",
+        "idade_min": 100,
+        "clima": "neve",
+        "desde_o_clima_min": 300
+      },
+      "espera": 10
+    },
+    {
+      "nome": "folha seca no outono, na mata",
+      "entrada": {
+        "chao": "grama",
+        "idade_min": 60,
+        "zona": "mata",
+        "estacao": "outono"
+      },
+      "espera": 17
+    },
+    {
+      "nome": "folha seca só no outono",
+      "entrada": {
+        "chao": "grama",
+        "idade_min": 60,
+        "zona": "mata",
+        "estacao": "verao"
+      },
+      "espera": 15
+    },
+    {
+      "nome": "noite sem luz",
+      "entrada": {
+        "chao": "grama",
+        "idade_min": 60,
+        "noite": true
+      },
+      "espera": 20
+    },
+    {
+      "nome": "noite com luz",
+      "entrada": {
+        "chao": "grama",
+        "idade_min": 60,
+        "noite": true,
+        "luz": true
+      },
+      "espera": 15
+    },
+    {
+      "nome": "some acima de 30: rocha com 3 dias (20 + 15)",
+      "entrada": {
+        "chao": "rocha",
+        "idade_min": 4320
+      },
+      "espera": null
+    },
+    {
+      "nome": "no limite de 30: rocha com 2 dias (20 + 10)",
+      "entrada": {
+        "chao": "rocha",
+        "idade_min": 2880
+      },
+      "espera": 30
+    }
+  ]
+}

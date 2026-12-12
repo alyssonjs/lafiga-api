@@ -1,11 +1,28 @@
 {
-  "_comentario": "O formato do MAPA EM BLOCOS (L1.2; plano B3 e D5; o contrato semântico da C0 de jogo/composicao-do-mapa.md). Lido pelo servidor (MapaBloco) e conferido pelo front (lpcMapa/blocosDoServidor.ts, no Vitest, via /api-canonical). `lado`: as células de um bloco de cada lado. `terrenos`: as camadas de chão que um bloco pode ter, na ORDEM de desenho, de baixo para cima (os nomes do Terrain.xml do pacote Tiled Terrains do LPC; é a ordem do gerador do protótipo, lpcMundo.ts). `especies_de_arvore`: a árvore guarda a espécie, e a arte escolhe o desenho. `pecas`: o catálogo dos carimbos (lpcMapa/lpcCatalogo.ts); o bloco guarda a peça, nunca a folha nem o recorte. Uma camada, uma espécie ou uma peça nova entra aqui, nos dois lados.",
+  "_comentario": "O formato do MAPA EM BLOCOS, versão 2 (10/10; a J3 do plano: o gerador v3 do mundo de Argoba, front-lafiga/src/app/components/map/lpcMapa/geraMundo.ts). Lido pelo servidor (MapaBloco) e conferido pelo front (lpcMapa/blocosDoServidor.ts, no Vitest, via /api-canonical). `lado`: as células de um bloco de cada lado. `terreno.grades`: em base64, o CHÃO nos vértices ((colunas+1)×(linhas+1), a borda repete a do vizinho; o código é o índice em `chao`, as cores do wangset do LPC Revised pelo nome do mundo) e, nas células (colunas×linhas), a ZONA, a ÁGUA, a VIA e a COLISÃO (o índice nas listas de `grades`) e o NÍVEL (0 a 3 nos 2 bits de baixo; `falesia` é o bit da borda alta de uma queda de 2 ou mais). Os objetos: a árvore pela espécie (o modelo da arte nova), a pedra pelo porte, o recurso, o bicho, a construção (o pé é o canto de baixo à esquerda da pegada) e o lugar do desenho. Nada da arte no bloco. A ordem de cada lista é o código: nunca reordenar, só acrescentar no fim, nos dois lados.",
+  "versao_do_formato": 2,
   "lado": 40,
-  "terrenos": ["Grass", "Long Grass", "Dark Grass", "Sand", "Grey Dirt", "Trans Dirt", "Wheat", "Earth", "Snow", "Water", "Ice"],
-  "tipos_de_objeto": ["arvore", "casa", "pedra", "carimbo", "piso"],
-  "especies_de_arvore": ["carvalho", "pinheiro"],
-  "pecas": [
-    "montanhaGrande", "plato", "paredao", "fenda", "pedregulho", "estalagmite",
-    "ponte", "tabuas", "cerca", "barril", "barris", "balde", "vitoriaRegia", "flores"
-  ]
+  "chao": ["grama", "terra", "areia", "lavrada", "agua_rasa", "agua_funda", "rocha", "rocha_com_grama", "calcada"],
+  "grades": {
+    "zona": ["moldura", "mata", "mataFechada", "serra", "morro", "planicie", "aberto", "cultivavel", "pasto"],
+    "agua": ["seco", "rio", "riacho", "lagoa", "poca"],
+    "via": ["nada", "trilha", "caminho", "estrada", "ponte", "vau", "atalho"],
+    "colisao": ["livre", "dificil", "so_forasteiro", "agua", "parede"],
+    "nivel": { "niveis": 4, "falesia": 128 }
+  },
+  "tipos_de_objeto": ["arvore", "pedra", "recurso", "animal", "construcao", "lugar"],
+  "especies_de_arvore": ["anciao", "carvalho", "jovem", "pinheiro"],
+  "portes_de_pedra": ["grande", "media", "pequenas"],
+  "recursos": ["pesca", "caca", "coleta", "veio", "pedreira", "talhao"],
+  "minerios": ["ferro"],
+  "animais": ["cervo", "javali", "lobo", "coelho", "raposa", "vaca", "galinha", "cavalo", "ovelha", "cabra", "porco", "urso-negro", "urso-pardo", "cobra", "abelhas", "morcego", "rato"],
+  "construcoes": [
+    "casa", "celeiro", "galpao", "curral", "horta", "poco", "moinho", "cabana", "ruina", "torre", "oratorio", "marco",
+    "carroca", "acampamento", "tenda", "fogueira", "caverna", "ponte"
+  ],
+  "lugares": [
+    "assentamento", "vila", "sitio", "pedreira", "caverna", "lagoa", "poca", "marco", "ponte", "vau", "saida", "acampamento",
+    "clareira", "ruina", "cabana", "extracao", "refugio"
+  ],
+  "frentes": ["n", "s", "l", "o"]
 }

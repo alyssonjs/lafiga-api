@@ -93,6 +93,14 @@ module Api::V1::Player
       end
       return unless rolagem_permitida?(bruto['audience'].to_s.presence_in(SessionFeedItem::AUDIENCES) || SessionFeedItem::AUDIENCE_ALL)
 
+      if bruto['rolagemId'].present?
+        rolagem = rolagem_do_combate(bruto['rolagemId'])
+        return render(json: { error: 'rolagem não encontrada' }, status: :not_found) unless rolagem
+
+        bruto = bruto.merge('id' => "roll-srv-#{rolagem.id}")
+        return publica_rolagem_existente(bruto, rolagem)
+      end
+
       expressao = Dados::Expressao.parse(bruto['expressao'])
       rolagem = Dados::Rola.call(
         expressao: expressao, chave: "feed:#{@schedule.id}:#{bruto['id']}", fonte: :segura,
@@ -110,6 +118,31 @@ module Api::V1::Player
     end
 
     private
+
+    # A rolagem JÁ FEITA no combate (a iniciativa do `roll_initiative`) publicada no feed com o selo, sem rolar de
+    # novo (doc 32, item 2). O id do item é o da rolagem: o retry devolve o mesmo item.
+    def publica_rolagem_existente(bruto, rolagem)
+      normalized = SessionFeed::RollNormalizer.call(
+        schedule_id: @schedule.id, item: SessionFeed::RolagemDoServidor.item(rolagem, bruto),
+      )
+      return render(json: { error: 'rolagem inválida' }, status: :unprocessable_entity) unless normalized
+
+      normalized['selo'] = SessionFeed::RolagemDoServidor.selo(rolagem)
+      publica_rolagem(bruto, normalized)
+    end
+
+    # Só a iniciativa de um combate DESTA mesa, rolada por quem pede (ou o Mestre publica a de qualquer um).
+    def rolagem_do_combate(rolagem_id)
+      rolagem = Dados::Rolagem.find_by(id: rolagem_id.to_s)
+      combate = rolagem&.chave.to_s[/\Acombate:(\d+):ini:/, 1]
+      return nil unless combate && CombatState.where(id: combate, schedule_id: @schedule.id).exists?
+
+      dono = Hash(rolagem.contexto)['usuario']
+      return rolagem if dono.to_s == @current_user.id.to_s
+      return rolagem if SessionFeed::Audience.sender_role(@schedule, @current_user) == 'dm'
+
+      nil
+    end
 
     # A guarda das rolagens: o canal e o limite. Devolve true, ou já respondeu.
     def rolagem_permitida?(audiencia)

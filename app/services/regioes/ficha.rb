@@ -69,6 +69,20 @@ module Regioes
         falha.call("fauna em #{chave} tem nome vazio") unless b['fauna'].all? { |m| m.is_a?(String) && m.present? }
         repetida = b['fauna'].detect { |m| b['fauna'].count(m) > 1 }
         falha.call("fauna repetida em #{chave}: #{repetida}") if repetida
+        confere_faixa_termica(b['faixa_termica'], chave, falha) if b.key?('faixa_termica')
+      end
+    end
+
+    # a faixa térmica do bioma (DD-07, L1.13), opcional: as 4 estações, cada uma com a faixa do dia e a da noite
+    def confere_faixa_termica(tabela, chave, falha)
+      faixas = Sobreviventes::Necessidades::FAIXAS
+      unless tabela.is_a?(Hash) && tabela.keys.sort == Mundo::Relogio::ESTACOES.sort
+        return falha.call("faixa_termica em #{chave} precisa das 4 estações")
+      end
+
+      tabela.each do |estacao, dia_e_noite|
+        ok = dia_e_noite.is_a?(Hash) && dia_e_noite.keys.sort == %w[dia noite] && dia_e_noite.values.all? { |f| faixas.include?(f) }
+        falha.call("faixa_termica #{chave}.#{estacao}: dia e noite, cada um entre #{faixas.join(', ')}") unless ok
       end
     end
 

@@ -448,6 +448,33 @@ RSpec.describe LevelUpGuardService do
       expect(result.errors.full_messages.join).to match(/Explos[ãa]o Agonizante.*Eldritch Blast/i)
     end
 
+    # 03/12/2026 (prod): o catálogo tem a magia em PT ("Rajada Mística", `eldritch-blast`); o guard a procurava
+    # pelo nome em inglês e barrava o Bruxo que JÁ conhecia o truque.
+    context 'com a Rajada Mística em PT no catálogo' do
+      let!(:blast) do
+        Spell.find_by(api_index: 'eldritch-blast') ||
+          Spell.create!(api_index: 'eldritch-blast', name: 'Rajada Mística', level: 0)
+      end
+
+      it 'aceita a invocação quando a ficha conhece o truque' do
+        sheet = make_sheet(metadata: { 'class_choices' => { 'per_level' => { '2' => { 'invocations' => ['ei-agonizing-blast'] } } } })
+        sk = SheetKlass.create!(sheet: sheet, klass: klass, level: 2)
+        SheetKnownSpell.create!(sheet_klass: sk, spell: blast, source: 'class')
+        result = LevelUpGuardService.call(sheet: sheet, klass: klass)
+        expect(result.errors.full_messages.join).not_to match(/Eldritch Blast/)
+      end
+
+      it 'aceita a invocação quando o truque vem no metadata só pelo id' do
+        sheet = make_sheet(metadata: { 'class_choices' => { 'per_level' => {
+          '1' => { 'cantrips' => [{ 'id' => blast.id.to_s }] },
+          '2' => { 'invocations' => ['ei-agonizing-blast'] }
+        } } })
+        SheetKlass.create!(sheet: sheet, klass: klass, level: 2)
+        result = LevelUpGuardService.call(sheet: sheet, klass: klass)
+        expect(result.errors.full_messages.join).not_to match(/Eldritch Blast/)
+      end
+    end
+
     # ---------------------------------------------------------
     # Kit 1.maneuvers — Battle Master maneuvers via catálogo canônico
     describe 'fighter Battle Master maneuvers — Kit 1.maneuvers' do

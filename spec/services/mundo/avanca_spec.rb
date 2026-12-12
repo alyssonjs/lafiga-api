@@ -129,4 +129,21 @@ RSpec.describe Mundo::Avanca do
 
     expect(avanca(mundo, depois: 2.hours).processados).to eq(2)
   end
+
+  it 'REGRESSAO: no mesmo minuto, o clima vem antes de quem o lê, seja qual for a ordem em que se marcaram' do
+    mundo = create(:mundo, epoca_em: inicio, minuto_na_epoca: 720, fator: 40)
+    marca = Mundo::Agenda::Marca
+    marca.call(mundo, minuto: 780, tipo: 'hora_gelada', chave: 'hora_gelada:a', dados: { 'vila_id' => 0 })
+    marca.call(mundo, minuto: 780, tipo: 'sino', chave: 'sino:780')
+    clima = marca.call(mundo, minuto: 780, tipo: 'clima', chave: 'clima:a', dados: { 'vila_id' => 0 })
+    ordem = []
+    %w[HoraGelada Sino Clima].each do |nome|
+      allow("Mundo::Agenda::#{nome}".constantize).to receive(:call) { |evento, _| ordem << evento.tipo and {} }
+    end
+
+    expect(avanca(mundo).processados).to eq(3)
+    expect(ordem.first).to eq('clima')
+    expect(ordem.drop(1)).to eq(%w[hora_gelada sino]) # os outros, na ordem em que se marcaram
+    expect(clima.reload.processado_em).to be_present
+  end
 end

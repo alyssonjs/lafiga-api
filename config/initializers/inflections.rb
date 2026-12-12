@@ -20,4 +20,5 @@
 ActiveSupport::Inflector.inflections(:en) do |inflect|
   inflect.irregular 'regiao', 'regioes'
   inflect.irregular 'setor', 'setores'
+  inflect.irregular 'servidor', 'servidores'
 end

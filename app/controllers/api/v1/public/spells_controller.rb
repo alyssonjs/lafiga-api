@@ -108,10 +108,16 @@ class Api::V1::Public::SpellsController < ApplicationController
   #   - `view=full`  -> `desc` e `higher_level` integrais.
   #   - `view=slim`  (default na index) -> `desc` truncado em SLIM_DESC_CHARS,
   #     campo `short_desc` com a 1a frase, `higher_level` omitido.
+  #   - `view=lista` -> o slim sem `combat_data`, datas e o `short_desc`
+  #     repetido (o grimório do jogo; ~40% menor).
+  LISTA_SEM = %w[combat_data created_at updated_at].freeze
+
   def spell_payload(spell, view: nil)
     mode = (view || params[:view]).to_s.downcase
-    mode = 'slim' unless %w[full slim].include?(mode)
-    base = spell.as_json
+    mode = 'slim' unless %w[full slim lista].include?(mode)
+    base = mode == 'lista' ? spell.as_json(except: LISTA_SEM) : spell.as_json
+    # a lista leva só a área do combat_data ({shape, size_ft}): a forma do efeito no mapa
+    base['area'] = spell.combat_data.is_a?(Hash) ? spell.combat_data['area'].presence : nil if mode == 'lista'
     return base if mode == 'full'
 
     full_desc = base['desc'].to_s
@@ -126,7 +132,7 @@ class Api::V1::Public::SpellsController < ApplicationController
       # Magia curta no modo slim NAO esta truncada -> evita request desnecessario
       # em SpellDescriptionBody.
       'description_truncated' => truncated
-    )
+    ).tap { |h| h.except!('short_desc', 'view') if mode == 'lista' }
   end
 
 end
