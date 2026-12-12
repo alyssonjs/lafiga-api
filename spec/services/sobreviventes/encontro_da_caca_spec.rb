@@ -89,4 +89,14 @@ RSpec.describe Sobreviventes::EncontroDaCaca do
     expect(bicho_no_bloco(javali['id'])).to include('estado' => 'abatido', 'pv' => 0)
     expect(bicho_no_bloco(javali['id'])['encontro']).to be_nil
   end
+
+  it '(doc 54 §11 B3) recusa rodadas além do tempo real e dano além do teto das rodadas' do
+    id = abre[:encontro][:id]
+    expect { fecha(id, [{ id: javali['id'], desfecho: 'abatido', pv: 0, col: 10, lin: 10 }], rodadas: 50) }
+      .to raise_error(Sobreviventes::Caca::Recusa, /rodadas demais/)
+    stub_const('Sobreviventes::TetoDaLuta::DANO_POR_RODADA', 1)
+    expect { fecha(id, [{ id: javali['id'], desfecho: 'abatido', pv: 0, col: 10, lin: 10 }]) }
+      .to raise_error(Sobreviventes::Caca::Recusa, /dano demais/)
+    expect(bicho_no_bloco(javali['id'])['encontro']).to include('id' => id)
+  end
 end

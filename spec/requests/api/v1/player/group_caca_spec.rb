@@ -98,6 +98,20 @@ RSpec.describe 'Api::V1::Player::GroupCacaController', type: :request do
     response.parsed_body
   end
 
+  it '(C6.2f, E1) o pulso guarda o `mw5` no líder, a volta o devolve e o desfecho o repete; um id fora do formato dá 422' do
+    bicho = poe(10, 10, 'javali')
+    id = pede('caca/encontro', alvo(bicho, col: 8, lin: 10))['encontro']['id']
+    pulso = { battle_map_id: @mapa.id, encontro_id: id, sessao: 1, pv_do_heroi: 3, col: 8, lin: 10, luta: { rodada: 1 } }
+    pede('caca/renova', pulso.merge(mw5: 'a b!'), depois: 2.seconds)
+    expect(response).to have_http_status(:unprocessable_entity)
+    pede('caca/renova', pulso.merge(mw5: 'abc123def456'), depois: 3.seconds)
+    expect(response).to have_http_status(:ok)
+    expect(volta(depois: 4.seconds)['volta']).to include('estado' => 'viva', 'mw5' => 'abc123def456')
+    fecho = pede('caca/desfecho', { battle_map_id: @mapa.id, encontro_id: id, rodadas: 1, pv_do_heroi: 3, sessao: 2, bichos: [] }, depois: 10.seconds)
+    expect(response).to have_http_status(:ok), fecho.to_s
+    expect(fecho['mw5']).to eq('abc123def456')
+  end
+
   it '(doc 54 S5c) o pulso guarda a luta, a volta a devolve viva e o aparelho antigo leva 409' do
     bicho = poe(10, 10, 'javali')
     aberto = pede('caca/encontro', alvo(bicho, col: 8, lin: 10))

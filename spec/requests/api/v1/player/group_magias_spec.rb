@@ -81,4 +81,34 @@ RSpec.describe 'Api::V1::Player::GroupMagiasController', type: :request do
     corpo = pede(:post, '/gasta', circulo: 1)
     expect(corpo['livro']['espacos'].first['gastos']).to eq(1)
   end
+
+  it 'concentra grava no livro e encerra solta (C6.2d)' do
+    minuto = @servidor.mundo.minuto_em(Time.current)
+    corpo = pede(:post, '/concentra', magia: 'pele-de-arvore', ate_min: minuto + 60.4)
+    expect(response).to have_http_status(:ok), corpo.to_s
+    expect(corpo['concentracao']).to include('magia' => 'pele-de-arvore')
+    expect(corpo['magias']['concentracao']).to include('magia' => 'pele-de-arvore')
+    corpo = pede(:post, '/concentra', magia: 'escudo-da-fe', ate_min: 1)
+    expect(response).to have_http_status(:unprocessable_entity)
+    pede(:post, '/concentra', magia: 'pele-de-arvore', ate_min: minuto + 5000)
+    expect(response).to have_http_status(:unprocessable_entity)
+    corpo = pede(:post, '/encerra', motivo: 'tr')
+    expect(response).to have_http_status(:ok)
+    expect(corpo).to include('encerrou' => true)
+    expect(corpo['magias']).not_to include('concentracao')
+  end
+
+  it '(Fable 2ª #12/#10) concentra e encerra publicam o evento `caca` só quando o estado muda' do
+    Servidores::Eventos::Armazem.limpa!
+    minuto = @servidor.mundo.minuto_em(Time.current)
+    canal = "servidor_eventos_#{@servidor.id}"
+    expect { pede(:post, '/concentra', magia: 'pele-de-arvore', ate_min: minuto + 60.4) }.to have_broadcasted_to(canal).with { |msg|
+      dados = (msg['payload'] || msg[:payload]).with_indifferent_access
+      expect(dados).to include(tipo: 'caca')
+      expect(dados[:dados]).to include(acao: 'concentracao')
+    }
+    expect { pede(:post, '/concentra', magia: 'pele-de-arvore', ate_min: minuto + 60.4) }.not_to have_broadcasted_to(canal)
+    expect { pede(:post, '/encerra', motivo: 'tr') }.to have_broadcasted_to(canal)
+    expect { pede(:post, '/encerra', motivo: 'tr') }.not_to have_broadcasted_to(canal)
+  end
 end

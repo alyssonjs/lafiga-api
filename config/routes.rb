@@ -441,6 +441,8 @@ Rails.application.routes.draw do
               post :cria
               post :devolve
               post :recuperacao_arcana
+              post :concentra
+              post :encerra
             end
             # L1.14 (a saúde e a morte): as rotas do estabilizar e do recolher o corpo entram aqui
             resource :saude, only: [:show], controller: 'group_saude' do

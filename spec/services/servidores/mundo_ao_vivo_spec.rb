@@ -30,6 +30,15 @@ RSpec.describe 'o mundo ao vivo (doc 28, MW3–MW6)' do
     expect(Servidores::Bichos.publica!(mapa)).to be(true)
   end
 
+  it '(C6.2f, E1) o MW5 aberto com `caca` guarda e devolve o id do encontro da caça; um id fora do formato é ignorado' do
+    estado = { 'active' => true, 'round' => 1, 'currentTurnIndex' => 0, 'turnOrder' => [{ 'id' => 'pc', 'type' => 'pc', 'hp' => 10 }] }
+    e = Servidores::Encontros.abre!(servidor, dono, battle_map_id: 5, estado: estado, caca: 'enc-abc_123')
+    expect(e).to include('caca' => 'enc-abc_123')
+    expect(Servidores::Encontros.para_api(Servidores::Encontros.le!(servidor, e['id']))).to include('caca' => 'enc-abc_123')
+    ruim = Servidores::Encontros.abre!(servidor, dono, battle_map_id: 5, estado: estado, caca: 'a b!')
+    expect(ruim).not_to have_key('caca')
+  end
+
   it 'MW5: abre com semente, o passo só do anfitrião e na versão certa, assume com o anfitrião calado e o fim confere as mortas' do
     servidor.participantes.create!(user: amiga)
     estado = { 'active' => true, 'round' => 1, 'currentTurnIndex' => 0,
@@ -55,6 +64,19 @@ RSpec.describe 'o mundo ao vivo (doc 28, MW3–MW6)' do
     expect(fim).to include(mortas: ['lobo'], recusadas: ['pc'])
     expect(Servidores::Encontros.le(servidor, e['id'])).to be_nil
     expect(Servidores::Eventos.snapshot(servidor)[:estado][:encontros]).to eq([])
+  end
+
+  it '(doc 54 §11 B3) o fim recusa a morta que não cabe no teto do tempo (o PV maior visto conta, mesmo de quem entrou depois)' do
+    agora = Time.current
+    estado = { 'active' => true, 'round' => 1, 'currentTurnIndex' => 0, 'turnOrder' => [{ 'id' => 'pc', 'type' => 'pc', 'hp' => 10 }] }
+    e = Servidores::Encontros.abre!(servidor, dono, battle_map_id: 5, estado: estado, agora: agora)
+    vivos = estado.merge('turnOrder' => [estado['turnOrder'][0], { 'id' => 'lobo', 'type' => 'npc', 'hp' => 7 },
+                                         { 'id' => 'drago', 'type' => 'npc', 'hp' => 500 }])
+    Servidores::Encontros.passo!(servidor, dono, e['id'], v: 1, estado: vivos, dados: 1, agora: agora)
+    mortos = vivos.merge('turnOrder' => vivos['turnOrder'].map { |c| c['type'] == 'npc' ? c.merge('hp' => 0) : c })
+    Servidores::Encontros.passo!(servidor, dono, e['id'], v: 2, estado: mortos, dados: 2, agora: agora + 2)
+    fim = Servidores::Encontros.fim!(servidor, dono, e['id'], como: 'vitoria', mortas: %w[lobo drago], agora: agora + 2)
+    expect(fim).to include(mortas: ['lobo'], recusadas: ['drago'])
   end
 
   it 'MW6: o snapshot leva o relógio do servidor, também nas áreas' do

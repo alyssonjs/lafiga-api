@@ -28,11 +28,26 @@ module Sobreviventes
     # descanso longo do jogo (`MagiaDaCaca.recarga_do_descanso!`); outra ficha antes disso → 422 com o nome da amarrada. Cada ficha
     # seria uma reserva a mais de espaços; por isso só a conjura amarra (o rastro, o faro e a coleta só leem a ficha). A ficha
     # amarrada que sumiu (apagada) solta: a nova amarra no lugar.
+    #
+    # (C6.4) e a ficha é de UM sobrevivente por vez: a mesma ficha (o DM, ou dois logins) amarrada em outro sobrevivente → 422
+    # até o descanso longo DAQUELE. O lock da ficha vem antes do do sobrevivente (a ordem fixa evita o impasse entre dois pedidos).
     def amarra!(sobrevivente, sheet)
+      sheet.with_lock { amarra_travado!(sobrevivente, sheet) }
+    end
+
+    def amarra_travado!(sobrevivente, sheet)
       sobrevivente.with_lock do
         atual = (sobrevivente.tutorial || {})['ficha_da_caca']
         if atual && atual.to_i != sheet.id && (amarrada = Sheet.find_by(id: atual))
           raise Caca::Recusa, "este sobrevivente conjura com a ficha de #{amarrada.character&.name || "nº #{amarrada.id}"}; troca no descanso longo"
+        end
+
+        unless atual.to_i == sheet.id
+          outro = Sobrevivente.where.not(id: sobrevivente.id).where("tutorial ->> 'ficha_da_caca' = ?", sheet.id.to_s).first
+          if outro
+            raise Caca::Recusa, "a ficha de #{sheet.character&.name || "nº #{sheet.id}"} já conjura por outro sobrevivente " \
+                                "(#{outro.nome.presence || "nº #{outro.id}"}); solta no descanso longo dele"
+          end
         end
 
         sobrevivente.update!(tutorial: (sobrevivente.tutorial || {}).merge('ficha_da_caca' => sheet.id)) unless atual.to_i == sheet.id

@@ -11,10 +11,10 @@ class Api::V1::Player::ServidorEncontrosController < ApplicationController
     responde Servidores::Encontros.le!(@servidor, params[:id])
   end
 
-  # POST .../encontros { battle_map_id, estado, mapa? ('mundo' | 'area:<id>', o stream dos eventos) } → 201 { encontro } (a conta é a anfitriã; a semente vem aqui)
+  # POST .../encontros { battle_map_id, estado, mapa? ('mundo' | 'area:<id>', o stream dos eventos), caca? (o id do encontro da caça, C6.2f) } → 201 { encontro } (a conta é a anfitriã; a semente vem aqui)
   def create
     e = Servidores::Encontros.abre!(@servidor, @current_user, battle_map_id: params[:battle_map_id], estado: estado,
-      mapa: params[:mapa].to_s)
+      mapa: params[:mapa].to_s, caca: params[:caca].presence&.to_s)
     responde e, :created
   end
 

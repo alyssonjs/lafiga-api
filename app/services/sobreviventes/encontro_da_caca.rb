@@ -20,6 +20,7 @@ module Sobreviventes
     DESFECHOS = %w[abatido fugiu ficou].freeze
 
     LUTA_MAXIMA_BYTES = 12 * 1024
+    ID_DO_MW5 = /\A[A-Za-z0-9_-]{1,40}\z/
 
     # (doc 54 S5c) o aparelho antigo, depois que outro retomou a luta (409)
     class Conflito < StandardError; end
@@ -54,13 +55,15 @@ module Sobreviventes
     # (doc 54 S5c) O PULSO: a cada turno e a cada ~20 s o cliente renova a trava e guarda o PV do herói, a célula dele e o estado da
     # luta (≤ 12 KB) no próprio encontro. A `sessao` sobe a cada retomada: o aparelho com a menor leva 409 e para.
     # → { encontro: { id:, expira_em:, sessao: } }
-    def renova!(sobrevivente, mapa:, encontro_id:, sessao:, pv_do_heroi:, luta:, col:, lin:, agora:, ator: nil)
+    def renova!(sobrevivente, mapa:, encontro_id:, sessao:, pv_do_heroi:, luta:, col:, lin:, agora:, ator: nil, mw5: nil)
       sobrevivente.with_lock do
         raise Recusa, 'sessao deve ser um inteiro a partir de 1' unless sessao.is_a?(Integer) && sessao >= 1
         raise Recusa, 'pv_do_heroi deve ser um inteiro a partir de 0' unless pv_do_heroi.is_a?(Integer) && pv_do_heroi >= 0
         raise Recusa, 'col e lin devem ser inteiros' unless col.is_a?(Integer) && lin.is_a?(Integer)
         raise Recusa, 'luta deve ser um objeto' unless luta.is_a?(Hash)
         raise Recusa, 'a luta passa de 12 KB' if luta.to_json.bytesize > LUTA_MAXIMA_BYTES
+        # (C6.2f, E1) o id do combate compartilhado (MW5) que continua esta luta: curto e sem símbolos (o servidor só o devolve na `volta`)
+        raise Recusa, 'mw5 inválido' unless mw5.nil? || (mw5.is_a?(String) && ID_DO_MW5.match?(mw5))
 
         blocos = mapa.mapa_blocos.where('objetos @> ?', [{ 'encontro' => { 'id' => encontro_id.to_s } }].to_json).order(:id).lock.to_a
         do_encontro = blocos.flat_map { |b| b.objetos.select { |o| o.dig('encontro', 'id') == encontro_id.to_s }.map { |o| [b, o] } }
@@ -71,7 +74,7 @@ module Sobreviventes
         raise Recusa, 'o encontro expirou' unless vivo(do_encontro.first.last, agora)
         raise Conflito, 'a luta continuou em outro aparelho' if sessao < dono['sessao'].to_i
 
-        lider = do_encontro.first.last['id']
+        lider = do_encontro.map(&:last).find { |o| o['encontro'].key?('luta') }&.fetch('id') || do_encontro.first.last['id']
         pulso = { 'renovado' => agora.iso8601, 'sessao' => sessao, 'pv_heroi' => pv_do_heroi }
         blocos.each do |bloco|
           objetos = bloco.objetos.map do |o|
@@ -79,6 +82,7 @@ module Sobreviventes
 
             e = o['encontro'].merge(pulso)
             e = e.merge('luta' => luta, 'heroi' => { 'col' => col, 'lin' => lin }) if o['id'] == lider
+            e = e.merge('mw5' => mw5) if o['id'] == lider && mw5
             o.merge('encontro' => e)
           end
           CacaNoMundo.grava!(bloco, objetos, ator)
@@ -105,7 +109,7 @@ module Sobreviventes
           sessao = nova_sessao!(blocos, id, ator)
           r = resposta(e, do_encontro.map(&:last), mapa.semente.to_i, minuto)
           return { volta: { estado: 'viva', battle_map_id: mapa.id, alvo_id: lider['id'], sessao: sessao,
-                            heroi: e['heroi'], luta: e['luta'] }.merge(r) }
+                            heroi: e['heroi'], luta: e['luta'], mw5: e['mw5'] }.merge(r) }
         end
         return { volta: { estado: 'nenhum' } } if meus.empty?
 
@@ -143,6 +147,7 @@ module Sobreviventes
 
     # → { encontro: { id:, expira_em:, bichos: [...] } }
     def abre!(sobrevivente, mapa:, bc:, bl:, objeto_id:, col:, lin:, minuto:, agora:, ator: nil, mundo: nil)
+      alheios = [] # [[dono, pv]] dos donos de luta vencida que não são quem abre: caem DEPOIS do commit (Fable 2ª #6)
       sobrevivente.with_lock do
         CacaNoMundo.de_pe!(sobrevivente)
         semente = mapa.semente.to_i
@@ -176,7 +181,7 @@ module Sobreviventes
         alarme = alarme_cel(regra)
         alarmados = livres.select { |o| !ids.include?(o['id']) && Caca.distancia(alvo['col'], alvo['lin'], o['col'], o['lin']) <= alarme }.map { |o| o['id'] }
 
-        acerta_os_vencidos!(no_encontro, sobrevivente, minuto, mundo)
+        acerta_os_vencidos!(no_encontro, sobrevivente, minuto, mundo, alheios)
         marca = { 'id' => SecureRandom.hex(6), 'sob' => sobrevivente.id, 'desde' => agora.iso8601,
                   'pv0' => nil, 'col0' => nil, 'lin0' => nil }
         blocos.each do |bloco|
@@ -195,19 +200,32 @@ module Sobreviventes
         end
         gravados = blocos.flat_map { |b| b.objetos.select { |o| ids.include?(o['id']) } }
         resposta(marca, gravados.sort_by { |o| ids.index(o['id']) }, semente, minuto)
-      end
+      end.tap { cai_nos_donos_alheios!(alheios, minuto, mundo) }
     end
 
     # (doc 54 S5c, Fable #4) o bicho de uma luta VENCIDA vai a um encontro novo: antes de sobrescrever, o último PV do pulso cai
-    # no dono (a `volta` dele já não acharia o encontro). O dono que não é quem abre: trava só o registro dele, depois do nosso.
-    def acerta_os_vencidos!(bichos, sobrevivente, minuto, mundo)
+    # no dono (a `volta` dele já não acharia o encontro). Quem abre cai na hora (já está trancado); o dono ALHEIO só entra na
+    # lista `alheios` e cai depois do commit, FORA do lock de quem abre (`cai_nos_donos_alheios!`): a ordem sobrevivente → blocos
+    # da conjura/desfecho nunca se inverte, sem deadlock (Fable C6.2f #9, 2ª revisão #6).
+    def acerta_os_vencidos!(bichos, sobrevivente, minuto, mundo, alheios)
       vencidos = bichos.map { |o| o['encontro'] }.select { |e| e.is_a?(Hash) && e['pv_heroi'].is_a?(Integer) }
       vencidos.group_by { |e| e['sob'] }.each do |sob, es|
-        dono = sob == sobrevivente.id ? sobrevivente : Sobrevivente.find_by(id: sob)
+        pv = es.map { |e| e['pv_heroi'] }.min
+        if sob == sobrevivente.id
+          cai_no_heroi!(sobrevivente, pv, minuto, mundo) unless Saude.morto?(sobrevivente)
+        else
+          alheios << [sob, pv]
+        end
+      end
+    end
+
+    # depois do commit: o PV do pulso cai no dono alheio, com o lock só dele
+    def cai_nos_donos_alheios!(alheios, minuto, mundo)
+      alheios.each do |sob, pv|
+        dono = Sobrevivente.find_by(id: sob)
         next if !dono || Saude.morto?(dono)
 
-        pv = es.map { |e| e['pv_heroi'] }.min
-        dono == sobrevivente ? cai_no_heroi!(dono, pv, minuto, mundo) : dono.with_lock { cai_no_heroi!(dono, pv, minuto, mundo) }
+        dono.with_lock { cai_no_heroi!(dono, pv, minuto, mundo) }
       end
     end
 
@@ -246,6 +264,7 @@ module Sobreviventes
 
         ids = do_encontro.map { |_, o| o['id'] }
         relatos.each_key { |id| raise Recusa, "o bicho #{id} não é deste encontro" unless ids.include?(id) }
+        confere_o_teto!(do_encontro, relatos, rodadas, Time.zone.parse(dono['desde']), agora)
 
         saida = do_encontro.map do |origem, bicho|
           relato = relatos[bicho['id']]
@@ -257,7 +276,7 @@ module Sobreviventes
         end
         blocos.each { |b| CacaNoMundo.grava!(b, objetos[b.id], ator) unless objetos[b.id] == b.objetos }
 
-        { bichos: saida.map { |o| para_api(o, semente, minuto) }, sobrevivente: { pv: cai_no_heroi!(sobrevivente, pv_do_heroi, minuto, mundo) } }
+        { bichos: saida.map { |o| para_api(o, semente, minuto) }, mw5: do_encontro.filter_map { |_, o| o.dig('encontro', 'mw5') }.first, sobrevivente: { pv: cai_no_heroi!(sobrevivente, pv_do_heroi, minuto, mundo) } }
       end
     end
 
@@ -275,6 +294,17 @@ module Sobreviventes
       raise Recusa, 'o bicho não está aqui' unless bicho
 
       [blocos, origem, bicho]
+    end
+
+    # (doc 54 §11 B3) as rodadas cabem no tempo real e o dano somado cabe nas rodadas (`TetoDaLuta`)
+    def confere_o_teto!(do_encontro, relatos, rodadas, desde, agora)
+      raise Recusa, 'rodadas demais para o tempo da luta' if rodadas > TetoDaLuta.rodadas_possiveis(desde, agora)
+
+      dano = do_encontro.sum do |_, bicho|
+        pv = relatos.dig(bicho['id'], :pv)
+        pv.is_a?(Integer) ? [bicho.dig('encontro', 'pv0').to_i - pv, 0].max : 0
+      end
+      raise Recusa, 'dano demais para as rodadas da luta' if dano > TetoDaLuta.dano_possivel(rodadas)
     end
 
     # o relato do cliente sobre UM bicho, conferido → o bicho novo (sem o `encontro`)
@@ -324,7 +354,8 @@ module Sobreviventes
     # só baixa (o PV do herói não sobe pelo desfecho); o dano passa pela regra de sempre (cai, morre)
     def cai_no_heroi!(sobrevivente, pv_do_heroi, minuto, mundo)
       dano = sobrevivente.pv - [pv_do_heroi, sobrevivente.pv].min
-      Saude.sofre_dano!(sobrevivente, dano: dano, minuto: minuto, mundo: mundo) if dano.positive?
+      # (C6.2d, E3) o TR de CON da concentração foi o do motor, golpe a golpe; o desfecho não testa de novo (cair a 0 PV ainda a encerra)
+      Saude.sofre_dano!(sobrevivente, dano: dano, minuto: minuto, mundo: mundo, testa_concentracao: false) if dano.positive?
       sobrevivente.reload.pv
     end
 

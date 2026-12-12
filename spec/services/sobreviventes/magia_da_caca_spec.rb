@@ -213,4 +213,45 @@ RSpec.describe Sobreviventes::MagiaDaCaca do
       expect(described_class.marca_ativa(ana, minuto + 60)).to be_nil
     end
   end
+
+  describe 'C6.2d: a concentração do combate no livro' do
+    it 'concentra! grava qualquer magia de 10 min ou mais e derruba a anterior; a de rodadas é recusada; encerra! solta' do
+      conjura('marca', alvo: 'bicho-cervo-1')
+      feita = described_class.concentra!(ana.reload, magia: 'pele-de-arvore', ate_min: minuto + 60, minuto: minuto + 1)
+      expect(feita).to eq('magia' => 'pele-de-arvore', 'ate_min' => minuto + 60)
+      expect(ana.reload.tutorial['magias']).not_to include('marca')
+      expect(described_class.ativas(ana, minuto + 2)['concentracao']).to include('magia' => 'pele-de-arvore')
+      expect { described_class.concentra!(ana, magia: 'escudo-da-fe', ate_min: minuto + 5, minuto: minuto) }
+        .to raise_error(Sobreviventes::Caca::Recusa, /10 min/)
+      described_class.concentra!(ana, magia: 'passos', ate_min: minuto + 60, minuto: minuto + 1)
+      expect(ana.reload.tutorial['magias']).to include('passos' => { 'ate_min' => minuto + 60 })
+      expect(described_class.encerra!(ana)).to be(true)
+      expect(ana.reload.tutorial['magias']).not_to include('concentracao', 'passos')
+      expect(described_class.encerra!(ana)).to be(false)
+    end
+
+    it 'concentra! aceita o relógio fracionário (piso), tolera 1 min na fronteira, recusa prazo acima do teto e não herda o território do alvo antigo' do
+      feita = described_class.concentra!(ana, magia: 'pele-de-arvore', ate_min: minuto + 30.7, minuto: minuto)
+      expect(feita['ate_min']).to eq(minuto + 30)
+      expect { described_class.concentra!(ana, magia: 'pele-de-arvore', ate_min: minuto + 9, minuto: minuto) }.not_to raise_error
+      expect { described_class.concentra!(ana, magia: 'pele-de-arvore', ate_min: minuto + 1441, minuto: minuto) }.to raise_error(Sobreviventes::Caca::Recusa, /prazo/)
+      expect { described_class.concentra!(ana, magia: 'passos', ate_min: minuto + 1440, minuto: minuto) }.to raise_error(Sobreviventes::Caca::Recusa, /prazo/)
+      ana.update!(tutorial: (ana.tutorial || {}).merge('magias' => { 'marca' => { 'alvo' => 'a', 'especie' => 'cervo', 'territorio' => 't', 'mapa_id' => 9, 'ate_min' => minuto + 60 },
+                                                                      'concentracao' => { 'magia' => 'marca', 'ate_min' => minuto + 60 } }))
+      described_class.concentra!(ana.reload, magia: 'marca', ate_min: minuto + 60, minuto: minuto, alvo: 'b')
+      expect(ana.reload.tutorial['magias']['marca']).to eq('alvo' => 'b', 'ate_min' => minuto + 60)
+    end
+
+    it 'o desfecho da luta não testa a concentração de novo (testa_concentracao: false), mas a concentração qualquer sofre o TR de CON' do
+      ana.update!(pv: 40, pv_max: 40)
+      described_class.concentra!(ana, magia: 'pele-de-arvore', ate_min: minuto + 60, minuto: minuto)
+      allow_any_instance_of(Dados::Fonte::Hmac).to receive(:d).and_return(1)
+      conta = Sobreviventes::Saude.sofre_dano!(ana.reload, dano: 4, minuto: minuto + 1, mundo: mundo, testa_concentracao: false)
+      expect(conta).not_to include('concentracao')
+      expect(ana.reload.tutorial['magias']).to include('concentracao')
+      conta = Sobreviventes::Saude.sofre_dano!(ana, dano: 4, minuto: minuto + 2, mundo: mundo)
+      expect(conta['concentracao']).to include('manteve' => false)
+      expect(ana.reload.tutorial['magias']).not_to include('concentracao')
+    end
+  end
 end

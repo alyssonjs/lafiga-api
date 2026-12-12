@@ -12,7 +12,10 @@ class Api::V1::Player::GroupMagiasController < ApplicationController
   before_action :set_mundo
   before_action :set_sobrevivente
   before_action :alcanca_o_mundo
-  before_action :exige_de_pe, only: %i[gasta cria recuperacao_arcana]
+  before_action :exige_de_pe, only: %i[gasta cria recuperacao_arcana concentra]
+  # (C6.3) a concentração que começa ou cai muda o tutorial da caça: os outros relêem (só a ação; nada de bloco)
+  # (Fable 2ª #10) só publica quando o estado mudou (`@concentracao_mudou`, posto pela ação)
+  after_action(only: %i[concentra encerra]) { publica_a_concentracao }
 
   rescue_from Sobreviventes::Caca::Recusa do |e|
     render json: { errors: e.message }, status: :unprocessable_entity
@@ -60,7 +63,35 @@ class Api::V1::Player::GroupMagiasController < ApplicationController
     render json: { livro: livro_do(sheet) }, status: :ok
   end
 
+  # (C6.2d) POST { magia, ate_min, alvo?, especie? } → { concentracao, magias }. A concentração que nasceu na luta (10 min ou mais)
+  # entra no livro e derruba a anterior; `ate_min` é o relógio do jogo; repetir é idempotente.
+  def concentra
+    antes = Sobreviventes::MagiaDaCaca.ativas(@sobrevivente, @minuto)['concentracao']
+    c = Sobreviventes::MagiaDaCaca.concentra!(@sobrevivente, magia: params.require(:magia), ate_min: params.require(:ate_min), minuto: @minuto,
+                                                              alvo: params[:alvo].presence, especie: params[:especie].presence)
+    magias = Sobreviventes::MagiaDaCaca.ativas(@sobrevivente.reload, @minuto)
+    @concentracao_mudou = magias['concentracao'] != antes
+    render json: { concentracao: c, magias: magias }, status: :ok
+  end
+
+  # (C6.2d) POST { motivo? } → { encerrou, magias }. A concentração caiu na luta (TR de CON, 0 PV, outra concentração); de pé ou não.
+  def encerra
+    encerrou = Sobreviventes::MagiaDaCaca.encerra!(@sobrevivente)
+    @concentracao_mudou = encerrou ? true : false
+    render json: { encerrou: encerrou, motivo: params[:motivo].to_s.first(40).presence, magias: Sobreviventes::MagiaDaCaca.ativas(@sobrevivente.reload, @minuto) },
+           status: :ok
+  end
+
   private
+
+  def publica_a_concentracao
+    return unless response.successful? && @concentracao_mudou
+    return if response.headers['X-Comando-Repetido']
+
+    publica_evento('caca', { acao: 'concentracao', sob: @sobrevivente&.id }.compact)
+  rescue StandardError => e # (Fable 2ª #3)
+    Rails.logger.warn("[C6.3] evento da concentração não publicado: #{e.class}: #{e.message}")
+  end
 
   # a ficha que AMARRA (gasta, recuperação arcana): a `sheet_id`, se veio; senão a já amarrada; senão nil (o teto da classe)
   def ficha_a_usar

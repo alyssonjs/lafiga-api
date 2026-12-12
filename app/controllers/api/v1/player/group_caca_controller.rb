@@ -15,6 +15,9 @@ class Api::V1::Player::GroupCacaController < ApplicationController
   before_action :alcanca_o_mundo
   before_action :exige_de_pe, only: %i[espantar atacar esfolar abate rastreia fareja conjura encontro desfecho]
   before_action :set_mapa, except: [:saque, :levar, :vitoria, :volta]
+  # (C6.3, doc 52 §9.8) a Amizade, o desfecho e o abate avisam os outros do servidor: "releia estes blocos e o tutorial da caça"
+  # (Fable 2ª #9) abrir o encontro e atacar apagam a amizade do grupo: também avisam (`encontro`, `ataque`)
+  after_action(only: %i[conjura desfecho abate esfolar encontro atacar]) { publica_a_caca }
 
   rescue_from Sobreviventes::Caca::Recusa, Sobreviventes::SaqueDoCombate::Recusa do |e|
     render json: { errors: e.message }, status: :unprocessable_entity
@@ -61,7 +64,7 @@ class Api::V1::Player::GroupCacaController < ApplicationController
     feito = Sobreviventes::EncontroDaCaca.renova!(@sobrevivente, mapa: @mapa, encontro_id: params.require(:encontro_id),
                                                                  sessao: inteiro_de(:sessao), pv_do_heroi: inteiro_de(:pv_do_heroi),
                                                                  luta: luta_do_pulso, **celula_do_heroi, agora: @agora,
-                                                                 ator: @current_user)
+                                                                 ator: @current_user, mw5: params[:mw5].presence&.to_s)
     render json: feito, status: :ok
   end
 
@@ -128,7 +131,9 @@ class Api::V1::Player::GroupCacaController < ApplicationController
     feito = Sobreviventes::MagiaDaCaca.conjura!(@sobrevivente, ficha_lida: Sobreviventes::Patrulheiro.le(sheet, com_magias: true), sheet: sheet,
                                                                magia: params.require(:magia), circulo: params.require(:circulo),
                                                                **celula_do_heroi, alvo: params[:alvo], especie: params[:especie],
-                                                               alvos: params.permit(alvos: []).fetch(:alvos, nil),
+                                                               alvos: params.permit(alvos: []).fetch(:alvos, nil), encontro_id: params[:encontro_id].presence&.to_s,
+                                                               pv_do_heroi: params[:pv_do_heroi].present? ? inteiro_de(:pv_do_heroi) : nil,
+                                                               sessao: params[:sessao].present? ? inteiro_de(:sessao) : nil,
                                                                mapa: @mapa, minuto: @minuto, mundo: @mundo, ator: @current_user)
     render json: feito.merge(magias: Sobreviventes::MagiaDaCaca.ativas(@sobrevivente.reload, @minuto)), status: :ok
   end
@@ -162,6 +167,31 @@ class Api::V1::Player::GroupCacaController < ApplicationController
   end
 
   private
+
+  # (C6.3) o evento LEVE `caca`: só o que reler (os blocos e a ação), nunca o resultado do TR nem o PV; o `after_action` só
+  # roda se deu certo e não repete o do mesmo `X-Comando`
+  def publica_a_caca
+    return unless response.successful?
+    return if response.headers['X-Comando-Repetido']
+
+    acao = action_name == 'atacar' ? 'ataque' : action_name
+    publica_evento('caca', { acao: acao, battle_map_id: @mapa&.id, blocos: blocos_da_caca, sob: @sobrevivente&.id }.compact)
+  rescue StandardError => e # (Fable 2ª #3) Redis/Cable fora não pode virar 500 numa ação já gravada
+    Rails.logger.warn("[C6.3] evento da caça não publicado: #{e.class}: #{e.message}")
+  end
+
+  # os blocos [bc, bl] que mudaram: o do abate (a célula do alvo), os dos bichos do desfecho (onde caíram) e os dos domados
+  def blocos_da_caca
+    lado = MapaBloco::LADO
+    case action_name
+    when 'abate', 'esfolar', 'encontro', 'atacar' then [[params[:bc].to_i, params[:bl].to_i]]
+    when 'desfecho'
+      Array(JSON.parse(response.body)['bichos']).filter_map { |b| [b['col'].to_i.div(lado), b['lin'].to_i.div(lado)] if b['col'] && b['lin'] }.uniq
+    else
+      ids = ([params[:alvo]] + Array(params[:alvos])).map(&:to_s).reject(&:blank?).uniq
+      ids.flat_map { |id| @mapa.mapa_blocos.where('objetos @> ?', [{ 'id' => id }].to_json).pluck(:bc, :bl) }.uniq
+    end.first(24)
+  end
 
   def cadaver
     { encontro: params.require(:encontro), criatura_id: params.require(:criatura_id), especie: params.require(:especie) }

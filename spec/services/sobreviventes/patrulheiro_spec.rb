@@ -76,4 +76,24 @@ RSpec.describe Sobreviventes::Patrulheiro do
       expect { described_class.ficha!(dono, 0) }.to raise_error(described_class::FichaNaoAchada)
     end
   end
+  # (C6.4) a ficha é de UM sobrevivente por vez: a 2ª amarra noutro é recusada até o descanso longo daquele
+  describe '.amarra!' do
+    let(:ana) { create(:sobrevivente, user: dono) }
+    let(:bia) { create(:sobrevivente, user: dono, nome: 'Bia') }
+
+    it 'recusa a mesma ficha num 2º sobrevivente e solta quando o 1º descansa' do
+      described_class.amarra!(ana, ficha)
+      expect { described_class.amarra!(bia, ficha) }
+        .to raise_error(Sobreviventes::Caca::Recusa, /já conjura por outro sobrevivente \(Ana\); solta no descanso longo dele/)
+      expect(bia.reload.tutorial.to_h).not_to include('ficha_da_caca')
+      Sobreviventes::MagiaDaCaca.recarga_do_descanso!(ana.reload)
+      expect(described_class.amarra!(bia, ficha)).to eq(ficha)
+      expect(bia.reload.tutorial['ficha_da_caca']).to eq(ficha.id)
+    end
+
+    it 'amarrar de novo no mesmo sobrevivente não é recusa' do
+      described_class.amarra!(ana, ficha)
+      expect { described_class.amarra!(ana.reload, ficha) }.not_to raise_error
+    end
+  end
 end

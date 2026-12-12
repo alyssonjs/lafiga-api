@@ -321,7 +321,7 @@ module Sobreviventes
     end
 
     # O dano (no MVP só o `dev` e, na Fase 4, o combate). Devolve a conta da regra `dano`.
-    def sofre_dano!(sobrevivente, dano:, minuto:, mundo:, critico: false)
+    def sofre_dano!(sobrevivente, dano:, minuto:, mundo:, critico: false, testa_concentracao: true)
       raise Recusa, 'o sobrevivente está morto' if morto?(sobrevivente)
       raise Recusa, 'o dano deve ser um inteiro positivo' unless dano.is_a?(Integer) && dano.positive?
 
@@ -332,7 +332,8 @@ module Sobreviventes
       when 'fere'
         sobrevivente.update!(pv: conta['pv'])
         # (doc 52 C6.1) ferido com a Marca ou os Passos de pé: o TR de CON da concentração da caça
-        teste = MagiaDaCaca.teste_de_concentracao!(sobrevivente, dano: dano, minuto: minuto, mundo: mundo)
+        # (C6.2d, E3) o desfecho da luta passa `testa_concentracao: false`: o TR de CON já foi o do motor, golpe a golpe, no cliente
+        teste = testa_concentracao ? MagiaDaCaca.teste_de_concentracao!(sobrevivente, dano: dano, minuto: minuto, mundo: mundo) : nil
         conta = conta.merge('concentracao' => teste) if teste
       when 'cai' then cai!(sobrevivente, minuto: minuto, mundo: mundo)
       when 'morre' then morre_e_marca_a_volta!(sobrevivente, minuto: minuto, mundo: mundo, causa: 'dano')
