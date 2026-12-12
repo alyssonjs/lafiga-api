@@ -84,7 +84,18 @@ module Regras
         h[pt] = v.to_s.delete('+').to_i if v.present?
       end
       mental = %w[int sab car].max_by { |a| mods[a].to_i }
-      { 'mods' => mods, 'trs' => trs, 'prof' => (npc.proficiency_bonus.presence || 2).to_i, 'atributoDeConjuracao' => mental }
+      { 'mods' => mods, 'trs' => trs, 'prof' => (npc.proficiency_bonus.presence || 2).to_i, 'atributoDeConjuracao' => mental,
+        'nivel' => nivel_do_nd(npc.cr) }
+    end
+
+    # O "nível" do NPC para os truques que escalam (doc 56 §11): o ND, arredondado, no mínimo 1 ("1/2" → 1).
+    def nivel_do_nd(cr)
+      texto = cr.to_s.strip
+      return 1 if texto.empty?
+
+      num, den = texto.split('/', 2).map(&:to_f)
+      valor = den.to_f.positive? ? num / den : num.to_f
+      [valor.round, 1].max
     end
 
     # PC: o summary da ficha (a fonte única da tela): os mods, a proficiência, os TR proficientes e a conjuração.
@@ -110,6 +121,8 @@ module Regras
         'atributoDeConjuracao' => atributo,
         'cd' => conj[:spell_save_dc].presence&.to_i,
         'ataqueMagico' => conj[:spell_attack_bonus].presence&.to_i,
+        # doc 56 §11: o nível total do personagem (os truques escalam por ele: 5, 11, 17)
+        'nivel' => ::CharacterRules.total_level(sheet).to_i.nonzero?,
       }.compact
     rescue StandardError => e
       Rails.logger.warn("Regras::FichaDoCombatente: summary de #{personagem.id} falhou: #{e.class}: #{e.message}")

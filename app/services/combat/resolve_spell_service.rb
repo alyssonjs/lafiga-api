@@ -122,6 +122,37 @@ module Combat
 
             c.with_lock { c.heal!(e['quantia'].to_i) }
             tocados[c.id] = c
+          # doc 56 §11 (lotes C a H): o PV temporário (fica o maior: o núcleo já fez a conta), o PV máximo (a Ajuda, o Ferir),
+          # a condição tirada (as Restaurações) e o revivido. O movimento, a invocação e a forma não têm onde ficar no
+          # servidor da mesa (sem posições nem fichas de invocação): o cliente os lê na resolução.
+          when 'pv_temp'
+            c = por_id[e['alvo'].to_s]
+            next unless c
+
+            c.update!(temp_hp: [e['pvTempDepois'].to_i, 0].max)
+            tocados[c.id] = c
+          when 'pv_max'
+            c = por_id[e['alvo'].to_s]
+            next unless c
+
+            c.update!(hp_max: [e['pvMaxDepois'].to_i, 1].max, hp_current: [e['pvDepois'].to_i, 0].max)
+            tocados[c.id] = c
+          when 'condicao_removida'
+            c = por_id[e['alvo'].to_s]
+            next unless c
+
+            alvo = e['condicao'].to_s.strip.downcase
+            resto = Array(c.conditions).reject { |x| (x.is_a?(Hash) ? (x['id'] || x['name'] || x['key']) : x).to_s.strip.downcase == alvo }
+            next if resto.size == Array(c.conditions).size
+
+            c.update!(conditions: resto)
+            tocados[c.id] = c
+          when 'revivido'
+            c = por_id[e['alvo'].to_s]
+            next unless c
+
+            c.update!(hp_current: [e['pv'].to_i, 1].max, is_dead: false, is_stabilized: false)
+            tocados[c.id] = c
           when 'concentracao'
             c = por_id[e['conjurador'].to_s]
             next unless c

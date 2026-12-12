@@ -87,6 +87,26 @@ RSpec.describe 'Api::V1::Player::Combat::CombatCombatantsController#resolve_spel
     expect(response.parsed_body['combatants'].map { |c| c['id'] }).to include(caster.id)
   end
 
+  context 'doc 56 §11 (lotes C a H): os eventos novos no banco da mesa' do
+    it 'Vida Falsa → temp_hp; Ajuda → hp_max e hp_current; Restauração Menor → tira a condição' do
+      post path, params: { spell: 'false-life', slot_level: 1, target_ids: [] }, headers: bearer_headers_for(player), as: :json
+      expect(response).to have_http_status(:ok)
+      temp = response.parsed_body['resolution']['events'].find { |e| e['tipo'] == 'pv_temp' }
+      expect(caster.reload.temp_hp).to eq(temp['pvTempDepois'])
+
+      post path, params: { spell: 'aid', slot_level: 2, target_ids: [npc_a.id] }, headers: bearer_headers_for(dm), as: :json
+      expect(response).to have_http_status(:ok)
+      max = response.parsed_body['resolution']['events'].find { |e| e['tipo'] == 'pv_max' }
+      expect(npc_a.reload.hp_max).to eq(max['pvMaxDepois'])
+      expect(npc_a.hp_current).to eq(max['pvDepois'])
+
+      npc_b.update!(conditions: [{ 'id' => 'blinded' }])
+      post path, params: { spell: 'lesser-restoration', slot_level: 2, target_ids: [npc_b.id] }, headers: bearer_headers_for(dm), as: :json
+      expect(response).to have_http_status(:ok)
+      expect(npc_b.reload.conditions).to eq([])
+    end
+  end
+
   context 'Fase 2: o espaço sai no servidor' do
     let!(:sheet) { create(:sheet, character: player_character) }
 

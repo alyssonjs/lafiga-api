@@ -21,6 +21,9 @@ RSpec.describe Regras::Magias do
     expect(described_class.magias).to include('bane', 'shield-of-faith', 'mage-armor', 'barkskin', 'blur', 'resistance', 'blade-ward',
                                               'stoneskin', 'magic-missile', 'inflict-wounds', 'shatter', 'arms-of-hadar', 'cure-wounds',
                                               'healing-word', 'prayer-of-healing', 'mass-healing-word', 'mass-cure-wounds')
+    # os lotes C a H (as fases 1 a 4 do estudo): uma de cada
+    expect(described_class.magias).to include('false-life', 'aid', 'lesser-restoration', 'hold-person', 'counterspell',
+                                              'polymorph', 'wall-of-fire', 'spirit-guardians')
   end
 
   it 'os lotes A e B conjuram pela semente: os Mísseis em 3 dardos, a cura até o PV máximo, o Escudo da Fé no status' do
