@@ -76,6 +76,43 @@ RSpec.describe 'Api::V1::Player::Combat::CombatCombatantsController#resolve_spel
     expect(caster.reload.turn_state['nucleoStatus'].map { |s| s['id'] }).to eq(['escudo_arcano'])
   end
 
+  it 'doc 56 §11 (lote B): Curar Ferimentos cura pelo heal! (até o PV máximo) e publica o combatente' do
+    caster.update!(hp_current: 10)
+    post path, params: { spell: 'cure-wounds', slot_level: 1, target_ids: [caster.id] }, headers: bearer_headers_for(player), as: :json
+
+    expect(response).to have_http_status(:ok)
+    cura = response.parsed_body['resolution']['events'].find { |e| e['tipo'] == 'cura' }
+    expect(cura['quantia']).to be_positive
+    expect(caster.reload.hp_current).to eq([30, 10 + cura['quantia']].min)
+    expect(response.parsed_body['combatants'].map { |c| c['id'] }).to include(caster.id)
+  end
+
+  context 'Fase 2: o espaço sai no servidor' do
+    let!(:sheet) { create(:sheet, character: player_character) }
+
+    it 'o PC com ficha gasta o espaço do círculo na mesma conjuração (e a resposta traz o runtime)' do
+      post path, params: { spell: 'fireball', slot_level: 3, target_ids: [npc_a.id] }, headers: bearer_headers_for(player), as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(sheet.reload.runtime!.spell_slots_used['3'].to_i).to eq(1)
+      expect(response.parsed_body['runtime']).to be_present
+    end
+
+    it 'o pacto do Bruxo gasta a chave pact; spend_slot: false não gasta (o jeito da Fase 1); a recusa não gasta' do
+      post path, params: { spell: 'hex', slot_level: 1, choice: 'sab', target_ids: [npc_a.id], pact: true }, headers: bearer_headers_for(player), as: :json
+      expect(response).to have_http_status(:ok)
+      expect(sheet.reload.runtime!.spell_slots_used['pact'].to_i).to eq(1)
+
+      post path, params: { spell: 'bless', slot_level: 1, target_ids: [caster.id], spend_slot: false }, headers: bearer_headers_for(player), as: :json
+      expect(response).to have_http_status(:ok)
+      expect(sheet.reload.runtime!.spell_slots_used['1'].to_i).to eq(0)
+
+      post path, params: { spell: 'fireball', slot_level: 2, target_ids: [npc_a.id] }, headers: bearer_headers_for(player), as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(sheet.reload.runtime!.spell_slots_used['2'].to_i).to eq(0)
+    end
+  end
+
   it '503 quando o núcleo não está neste servidor' do
     allow(Regras::Magias).to receive(:magias).and_raise(Regras::Magias::Indisponivel, 'mini_racer ausente')
     post path, params: { spell: 'fireball', slot_level: 3, target_ids: [npc_a.id] }, headers: bearer_headers_for(dm), as: :json

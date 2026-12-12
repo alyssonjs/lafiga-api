@@ -13,11 +13,26 @@ RSpec.describe Regras::Magias do
   end
   let(:dados) { { 'semente' => 20_261_212, 'inicio' => 0 } }
 
-  it 'o pacote existe, tem o cabeçalho com o sha256 das fontes e expõe as 5 magias' do
+  it 'o pacote existe, tem o cabeçalho com o sha256 das fontes e expõe as 5 magias de prova e os lotes A e B (doc 56 §11)' do
     expect(File.exist?(described_class::CAMINHO)).to be(true)
     expect(described_class.fonte).to match(/\A[0-9a-f]{64}\z/)
     expect(described_class.versao).to eq(1)
-    expect(described_class.magias).to eq(%w[bless fireball hex shield moonbeam])
+    expect(described_class.magias.first(5)).to eq(%w[bless fireball hex shield moonbeam])
+    expect(described_class.magias).to include('bane', 'shield-of-faith', 'mage-armor', 'barkskin', 'blur', 'resistance', 'blade-ward',
+                                              'stoneskin', 'magic-missile', 'inflict-wounds', 'shatter', 'arms-of-hadar', 'cure-wounds',
+                                              'healing-word', 'prayer-of-healing', 'mass-healing-word', 'mass-cure-wounds')
+  end
+
+  it 'os lotes A e B conjuram pela semente: os Mísseis em 3 dardos, a cura até o PV máximo, o Escudo da Fé no status' do
+    misseis = described_class.conjura('magia' => 'magic-missile', 'circulo' => 1, 'conjurador' => mago, 'alvos' => [ogro], 'dados' => dados)
+    expect(misseis['eventos'].count { |e| e['tipo'] == 'dano' }).to eq(3)
+    expect(misseis['dados']['usados']).to eq(3)
+    ferido = mago.merge('id' => 'aliado', 'pv' => 25)
+    cura = described_class.conjura('magia' => 'cure-wounds', 'circulo' => 1, 'conjurador' => mago, 'alvos' => [ferido], 'dados' => dados)
+    evento = cura['eventos'].find { |e| e['tipo'] == 'cura' }
+    expect(evento['pvDepois']).to eq([30, 25 + evento['quantia']].min)
+    fe = described_class.conjura('magia' => 'shield-of-faith', 'circulo' => 1, 'conjurador' => mago, 'alvos' => [mago], 'dados' => dados)
+    expect(fe['estadoNovo']['fichas'].first['status']).to include(include('id' => 'escudo_da_fe'))
   end
 
   it 'conjura as 5 magias pela semente, sem recusa, com o retrato novo e a conta dos dados' do

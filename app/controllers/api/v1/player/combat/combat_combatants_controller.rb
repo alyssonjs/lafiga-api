@@ -518,9 +518,11 @@ module Api::V1::Player::Combat
     # combatente da rota é o CONJURADOR. Body: {
     #   spell: 'fireball' (o apiIndex; só as magias do núcleo), slot_level: 3,
     #   target_ids: [combatant_id, ...], choice?: 'sab' (Bruxaria), point?: { x, y } (metros),
-    #   interruption?: { attack: { total, natural?, attacker? } } (Escudo)
+    #   interruption?: { attack: { total, natural?, attacker? } } (Escudo),
+    #   pact?: true (o espaço do pacto do Bruxo), spend_slot?: false (Fase 2: o padrão é o SERVIDOR gastar o espaço)
     # }
-    # → 200 { resolution: { spell, events, seed, dice_used }, combatants: [...] } · 422 { errors } (recusa da regra)
+    # → 200 { resolution: { spell, events, seed, dice_used }, combatants: [...], runtime? (a ficha depois do gasto) }
+    # · 422 { errors } (recusa da regra)
     # · 503 { errors } (o núcleo não está disponível neste servidor: o cliente usa o caminho local).
     def resolve_spell
       result = ::Combat::ResolveSpellService.call(
@@ -533,6 +535,8 @@ module Api::V1::Player::Combat
         point: params[:point].respond_to?(:permit) ? params[:point].permit(:x, :y) : nil,
         interruption: params[:interruption].respond_to?(:permit) ? params[:interruption].permit(attack: [:total, :natural, :attacker]) : nil,
         current_user: @current_user,
+        spend_slot: params[:spend_slot].to_s != 'false',
+        pact: params[:pact].to_s == 'true',
       )
       unless result.success?
         return render json: { errors: result.errors.full_messages }, status: :unprocessable_entity
@@ -544,7 +548,8 @@ module Api::V1::Player::Combat
       render json: {
         resolution: r.slice(:spell, :events, :seed, :dice_used),
         combatants: ::Combat::Serializers.combatants(r[:combatants]),
-      }, status: :ok
+        runtime: r[:runtime],
+      }.compact, status: :ok
     rescue ::Regras::Magias::Indisponivel => e
       render json: { errors: "núcleo das regras indisponível: #{e.message}" }, status: :service_unavailable
     rescue ActionController::ParameterMissing => e

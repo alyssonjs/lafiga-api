@@ -10,8 +10,9 @@ module Combat
   # - os status do núcleo → `turn_state['nucleoStatus']` (via `apply_turn_state_ops!`, sob lock e com revisão);
   # - a concentração → `is_concentrating` / `concentration_spell` (+ `concentration_broken` quando cai);
   #
-  # O ESPAÇO não sai aqui (Fase 1): o cliente continua pagando pelo caminho de hoje (`CastSpellService` /
-  # `cast_spell`), antes ou depois desta chamada. O núcleo só confere o círculo (abaixo do da magia → recusa).
+  # O ESPAÇO (Fase 2) sai AQUI, na mesma transação: o PC com ficha gasta o espaço do círculo pelo `CastSpellService`
+  # (`runtime.spell_slots_used`), ou o do pacto (`pact: true`, a chave 'pact' do Bruxo). O cliente não paga mais o
+  # espaço destas magias; `spend_slot: false` mantém o jeito da Fase 1 (o cliente paga). O NPC não tem espaço no tracker.
   #
   # As zonas (Raio Lunar) e as superfícies voltam nos eventos: a mesa ainda não guarda zona no servidor (doc 56, §6).
   # Devolve os eventos, a semente e quantos dados saíram (a resolução é refeita pela semente, para auditoria).
@@ -22,7 +23,7 @@ module Combat
     class Falha < StandardError; end
 
     def initialize(combat_state:, caster:, spell:, slot_level:, target_ids: [], choice: nil, point: nil, interruption: nil,
-                   current_user: nil, seed: SecureRandom.random_number(2**31))
+                   current_user: nil, seed: SecureRandom.random_number(2**31), spend_slot: true, pact: false)
       @combat_state = combat_state
       @caster       = caster
       @spell        = spell.to_s
@@ -33,6 +34,8 @@ module Combat
       @interruption = interruption
       @current_user = current_user
       @seed         = seed.to_i
+      @spend_slot   = spend_slot
+      @pact         = pact
     end
 
     def call
@@ -54,7 +57,8 @@ module Combat
         seed: @seed,
         dice_used: saida.dig('dados', 'usados').to_i,
         combatants: tocados,
-      }
+        runtime: @runtime&.as_payload,
+      }.compact
     rescue Falha => e
       errors.add(:base, e.message)
       nil
@@ -111,6 +115,13 @@ module Combat
             raise Falha, r.errors.full_messages.to_sentence unless r.success?
 
             tocados[c.id] = c
+          when 'cura'
+            # doc 56 §11 (lote B): a cura do núcleo (o rolado + o mod., até o PV máximo) pelo mesmo `heal!` da rota de cura
+            c = por_id[e['alvo'].to_s]
+            next unless c && e['quantia'].to_i.positive?
+
+            c.with_lock { c.heal!(e['quantia'].to_i) }
+            tocados[c.id] = c
           when 'concentracao'
             c = por_id[e['conjurador'].to_s]
             next unless c
@@ -126,6 +137,8 @@ module Combat
           end
         end
 
+        @runtime = gasta_o_espaco!(eventos)
+
         # os status: a lista final de cada ficha (o `estadoNovo` do núcleo) onde ela mudou
         Array(saida.dig('estadoNovo', 'fichas')).each do |f|
           c = por_id[f['id'].to_s]
@@ -140,6 +153,29 @@ module Combat
       end
 
       tocados.values.each { |c| c.reload }
+    end
+
+    # o espaço do círculo que a conjuração custou (o `custo.espaco` do evento `conjuracao`), na ficha do PC conjurador
+    def gasta_o_espaco!(eventos)
+      conj = eventos.find { |e| e['tipo'] == 'conjuracao' }
+      return nil unless @spend_slot && conj && conj['circulo'].to_i.positive? && conj.dig('custo', 'espaco').to_i.positive?
+      return nil unless @caster.combatable_type == 'Character'
+
+      sheet = @caster.combatable&.sheet
+      return nil unless sheet
+      return gasta_o_pacto!(sheet) if @pact
+
+      r = ::Combat::CastSpellService.call(sheet: sheet, slot_level: conj['circulo'].to_i, spell_name: conj['nome'])
+      raise Falha, r.errors.full_messages.to_sentence unless r.success?
+
+      r.result[:runtime]
+    end
+
+    def gasta_o_pacto!(sheet)
+      runtime = sheet.runtime!
+      usados = Hash(runtime.spell_slots_used)['pact'].to_i
+      runtime.apply_patch!('spell_slots_used' => { 'pact' => usados + 1 })
+      runtime
     end
   end
 end

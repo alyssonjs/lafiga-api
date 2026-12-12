@@ -1,7 +1,7 @@
 // GERADO por front-lafiga/scripts/regras/empacota-regras-magias.mjs — não editar à mão (doc 56).
-// fonte-sha256: f263a032756561b118cf22aad8514653d0e9afc39d2d372d8e5d5992a10ba2ac
-// commit: 64c44cd7
-// arquivos: src/jogo/regras/magias/esquema.ts, src/jogo/combate/dadosDaSemente.ts, src/jogo/regras/magias/dados.ts, src/jogo/regras/magias/eventos.ts, src/jogo/regras/magias/executor.ts, src/jogo/regras/magias/defs/bless.json, src/jogo/regras/magias/defs/fireball.json, src/jogo/regras/magias/defs/hex.json, src/jogo/regras/magias/defs/shield.json, src/jogo/regras/magias/defs/moonbeam.json, src/jogo/regras/magias/definicoes.ts, src/jogo/regras/magias/index.ts
+// fonte-sha256: 72085a740bfccdb001add1b0607c2076154fbf57d61ea60bb0bf3d7dd9b30d1c
+// commit: 121d594c
+// arquivos: src/jogo/regras/magias/esquema.ts, src/jogo/combate/dadosDaSemente.ts, src/jogo/regras/magias/dados.ts, src/jogo/regras/magias/eventos.ts, src/jogo/regras/magias/executor.ts, src/jogo/regras/magias/defs/bless.json, src/jogo/regras/magias/defs/fireball.json, src/jogo/regras/magias/defs/hex.json, src/jogo/regras/magias/defs/shield.json, src/jogo/regras/magias/defs/moonbeam.json, src/jogo/regras/magias/defs/bane.json, src/jogo/regras/magias/defs/shield-of-faith.json, src/jogo/regras/magias/defs/mage-armor.json, src/jogo/regras/magias/defs/barkskin.json, src/jogo/regras/magias/defs/blur.json, src/jogo/regras/magias/defs/resistance.json, src/jogo/regras/magias/defs/blade-ward.json, src/jogo/regras/magias/defs/stoneskin.json, src/jogo/regras/magias/defs/magic-missile.json, src/jogo/regras/magias/defs/inflict-wounds.json, src/jogo/regras/magias/defs/shatter.json, src/jogo/regras/magias/defs/arms-of-hadar.json, src/jogo/regras/magias/defs/cure-wounds.json, src/jogo/regras/magias/defs/healing-word.json, src/jogo/regras/magias/defs/prayer-of-healing.json, src/jogo/regras/magias/defs/mass-healing-word.json, src/jogo/regras/magias/defs/mass-cure-wounds.json, src/jogo/regras/magias/definicoes.ts, src/jogo/regras/magias/index.ts
 /* eslint-disable */
 var RegrasMagias = (function () {
 "use strict";
@@ -49,9 +49,9 @@ const QUANDOS                    = ['sempre', 'falha', 'sucesso', 'acerto', 'err
                                                
                              
                   
-                                                                                                         
+                                                                                                         
                                               
-                                                                                        
+                                                                                        
                             
    
 
@@ -61,7 +61,7 @@ const QUANDOS                    = ['sempre', 'falha', 'sucesso', 'acerto', 'err
                                           
                                          
                                                                                                
-                                                                                                                                 
+                                                                                                                                 
                                     
    
                                                                                                                                          
@@ -99,20 +99,20 @@ const QUANDOS                    = ['sempre', 'falha', 'sucesso', 'acerto', 'err
                                                                                
                                 
                        
-                                                                                                                  
+                                                                                                                  
                                                                     
                                                                                                         
                                               
-                                                                                                                   
+                                                                                                                   
                           
-                                                                             
+                                                                             
                 
-                                                                                                            
+                                                                                                            
                                      
-                                                                        
+                                                                        
                                       
                   
-                                                                                                               
+                                                                                                               
                          
    
 
@@ -270,19 +270,20 @@ const { roladorDaSemente } = __m["src/jogo/combate/dadosDaSemente.ts"];
                                                 
 
                                                 
-                                                                              
+/** `sinal: -1` = os dados SUBTRAEM (o −1d4 da Perdição). */
+                                                                                          
                                                                                                              
 
-/** `8d6`, `1d4`, `2d10+3`, `1d6-1`, `5` (só o número). Recusa o resto (o JSON da magia é conferido na validação). */
+/** `8d6`, `1d4`, `2d10+3`, `1d6-1`, `-1d4`, `5` (só o número). Recusa o resto (o JSON da magia é conferido na validação). */
 function analisaExpressao(texto        )            {
   const t = String(texto).replace(/\s+/g, '').toLowerCase();
-  const m = /^(\d*)d(\d+)([+-]\d+)?$/.exec(t);
-  if (m) return { n: m[1] === '' ? 1 : Number(m[1]), lados: Number(m[2]), bonus: m[3] ? Number(m[3]) : 0 };
+  const m = /^([+-]?)(\d*)d(\d+)([+-]\d+)?$/.exec(t);
+  if (m) return { n: m[2] === '' ? 1 : Number(m[2]), lados: Number(m[3]), bonus: m[4] ? Number(m[4]) : 0, ...(m[1] === '-' ? { sinal: -1          } : {}) };
   if (/^[+-]?\d+$/.test(t)) return { n: 0, lados: 0, bonus: Number(t) };
   throw new Error(`expressão de dado inválida: "${texto}"`);
 }
 const textoDaExpressao = (e           )         =>
-  `${e.n ? `${e.n}d${e.lados}` : ''}${e.bonus ? `${e.bonus > 0 && e.n ? '+' : ''}${e.bonus}` : e.n ? '' : '0'}`;
+  `${e.n ? `${e.sinal === -1 ? '-' : ''}${e.n}d${e.lados}` : ''}${e.bonus ? `${e.bonus > 0 && e.n ? '+' : ''}${e.bonus}` : e.n ? '' : '0'}`;
 
 /** Rola a expressão; `dobra` (o crítico) dobra a quantidade de dados, não o bônus (PHB). */
 function rolaExpressao(texto        , rolar         , dobra = false)         {
@@ -290,7 +291,7 @@ function rolaExpressao(texto        , rolar         , dobra = false)         {
   const dados           = [];
   for (let i = 0; i < n; i++) dados.push(rolar(e.lados));
   const expressao = textoDaExpressao({ ...e, n });
-  return { expressao, dados, bonus: e.bonus, total: dados.reduce((s, d) => s + d, e.bonus) };
+  return { expressao, dados, bonus: e.bonus, total: (e.sinal ?? 1) * dados.reduce((s, d) => s + d, 0) + e.bonus };
 }
 
 /** O d20 com vantagem/desvantagem (as duas faces ficam no evento). */
@@ -330,7 +331,7 @@ __m["src/jogo/regras/magias/eventos.ts"] = (function () {
                                                                                                                                
                                                                              
 /** Cada dado que saiu: o TR (com o d20, o bônus e os dados de boost), o ataque, o dano, a concentração. */
-                                                                                                                        
+                                                                                                                                 
                                                               
                                                                                           
                                                                                                                               
@@ -339,6 +340,10 @@ __m["src/jogo/regras/magias/eventos.ts"] = (function () {
                                                                                                                   
                                                                                              
                                                                                                  
+/** A cura (Curar Ferimentos): o rolado + o mod. de conjuração, até o PV máximo. `semEfeito` = o alvo não pode ser curado
+ *  pela magia (o morto-vivo e o constructo, pela tag). */
+                                                                                                                          
+                                                                            
                                                                                                                   
                                                                                                 
                                                                         
@@ -359,7 +364,7 @@ __m["src/jogo/regras/magias/eventos.ts"] = (function () {
                                                                                                                     
                                                                         
 
-                                                                                                                
+                                                                                                                             
                                                                                                      
                                                                                              
 
@@ -369,6 +374,9 @@ function aplicaEvento(fichas                    , e        )       {
   switch (e.tipo) {
     case 'dano':
       muda(e.alvo, x => ({ ...x, pv: e.pvDepois, pvTemp: e.pvTempDepois }));
+      break;
+    case 'cura':
+      muda(e.alvo, x => ({ ...x, pv: e.pvDepois }));
       break;
     case 'status_aplicado':
       muda(e.alvo, x => {
@@ -414,12 +422,14 @@ const { aplicaEvento } = __m["src/jogo/regras/magias/eventos.ts"];
 
                         
                                                                                                  
-                                                                         
+                                                                         
                                            
                                                                                   
                                                                 
                                                                                             
-                                                                                            
+                                                                                            
+                  
+                                                                           
                   
   
                                                                                             
@@ -465,14 +475,23 @@ const ficha = (ctx          , id        )        => ctx.fichas.get(id) ?? recusa
 const mod = (f       , a          )         => f.mods?.[a] ?? 0;
 const bonusDeTr = (f       , a          )         =>
   f.trs?.[a] ?? mod(f, a) + (f.proficienteEmTr?.includes(a) ? f.prof ?? 0 : 0);
-                                                                                            
+                                                                                                                
 /** Os boosts de todos os status da ficha, com os `$params` do status já trocados. */
 function boostsDe(reg          , f       )               {
   return (f.status ?? []).flatMap(s => (reg.status.get(s.id)?.boosts ?? [])
-    .map(b => ({ ...(resolve(b, s.params ?? {})                           ), faz: b.faz, fonte: s.id })));
+    .map(b => ({ ...(resolve(b, s.params ?? {})                           ), faz: b.faz, fonte: s.id, conjurador: s.conjurador })));
 }
-const caEfetiva = (reg          , f       )         =>
-  f.ca + boostsDe(reg, f).filter(b => b.faz === 'ca').reduce((s, b) => s + Number(b.valor ?? 0), 0);
+/**
+ * A CA com os status: a BASE (`ca_base`: a Armadura Arcana, 13 + DES, vale se for maior que a de agora), mais os `ca`
+ * (o Escudo, o Escudo da Fé), e o PISO (`ca_minima`: a Pele de Árvore, 16).
+ */
+const caEfetiva = (reg          , f       )         => {
+  const bs = boostsDe(reg, f);
+  const base = bs.filter(b => b.faz === 'ca_base')
+    .reduce((m, b) => Math.max(m, Number(b.valor ?? 0) + (b.mais ? mod(f, b.mais            ) : 0)), f.ca);
+  const total = base + bs.filter(b => b.faz === 'ca').reduce((s, b) => s + Number(b.valor ?? 0), 0);
+  return bs.filter(b => b.faz === 'ca_minima').reduce((m, b) => Math.max(m, Number(b.valor ?? 0)), total);
+};
 const distancia = (a       , b       )         => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** O tipo de dano canônico (sem acento, em PT), o mesmo para o jogo, a mesa (Ruby) e o Open5e. */
@@ -490,7 +509,9 @@ const tipoCanonico = (t        )         => {
 /** PHB p. 197, na precedência do `mitigateDamage` do Lafiga: imune > vulnerável > resistente. A metade vem ANTES. */
 function mitiga(reg          , f       , quantia        , tipo        )                                                    {
   const tem = (lista                               ) => (lista ?? []).some(x => tipoCanonico(x) === tipo);
-  const resistenciasDosStatus = boostsDe(reg, f).filter(b => b.faz === 'resistencia').map(b => String(b.tipo));
+  // O dano do núcleo é sempre de MAGIA: a resistência só contra arma (`so_arma`, a Proteção contra Lâminas) ou só contra o
+  // não mágico (`nao_magico`, a Pele de Pedra) não vale aqui (a mesa e o motor a leem nos ataques com arma).
+  const resistenciasDosStatus = boostsDe(reg, f).filter(b => b.faz === 'resistencia' && !b.so_arma && !b.nao_magico).map(b => String(b.tipo));
   if (tem(f.imunidades)) return { final: 0, mitigacao: 'imune' };
   if (tem(f.vulnerabilidades)) return { final: quantia * 2, mitigacao: 'vulneravel' };
   if (tem(f.resistencias) || tem(resistenciasDosStatus)) return { final: Math.floor(quantia / 2), mitigacao: 'resistente' };
@@ -499,6 +520,16 @@ function mitiga(reg          , f       , quantia        , tipo        )         
 
 // ── Os eventos ──────────────────────────────────────────────────────────────────────────────────────────────────
 const emite = (ctx          , e        )       => { ctx.eventos.push(e); aplicaEvento(ctx.fichas, e); };
+/** O boost de uso único (`uma_vez`: a Resistência) usado numa rolagem: o status que o carrega sai. */
+function consomeUmaVez(ctx          , quem        , usados                       )       {
+  const vistos = new Set        ();
+  for (const b of usados) {
+    const chave = `${b.fonte}|${b.conjurador}`;
+    if (!b.uma_vez || vistos.has(chave)) continue;
+    vistos.add(chave);
+    emite(ctx, { tipo: 'status_removido', alvo: quem, status: b.fonte, conjurador: b.conjurador, motivo: 'usado' });
+  }
+}
 
 /** Paralisado, atordoado, inconsciente e petrificado falham sozinhos nos TR de FOR e DES (PHB, apêndice A). */
 const FALHA_EM_FOR_E_DES = new Set(['paralyzed', 'stunned', 'unconscious', 'petrified', 'paralisado', 'atordoado', 'inconsciente', 'petrificado']);
@@ -524,6 +555,7 @@ function rolaTr(ctx          , alvo        , atributo          , cd        , des
   const passou = total >= cd;
   emite(ctx, { tipo: 'rolagem', motivo, quem: alvo, expressao: '1d20', dados: d20.faces, total, atributo, cd, passou, bonus,
     ...(extras.length ? { extras } : {}), ...(modo !== 'normal' ? { vantagem: modo } : {}) });
+  consomeUmaVez(ctx, alvo, boosts.filter(b => b.faz === 'dado_bonus'));
   return passou;
 }
 
@@ -531,7 +563,10 @@ function rolaTr(ctx          , alvo        , atributo          , cd        , des
 function rolaAtaque(ctx          , alvo        )                                                   {
   const quem = ficha(ctx, ctx.conjurador), f = ficha(ctx, alvo);
   const boosts = boostsDe(ctx.reg, quem).filter(b => b.em === 'ataque');
-  const vantagem = boosts.some(b => b.faz === 'vantagem'), desv = boosts.some(b => b.faz === 'desvantagem');
+  // O que o ALVO impõe a quem o ataca (`em: ataque_contra`: a desvantagem do Borrão).
+  const contra = boostsDe(ctx.reg, f).filter(b => b.em === 'ataque_contra');
+  const vantagem = boosts.some(b => b.faz === 'vantagem') || contra.some(b => b.faz === 'vantagem');
+  const desv = boosts.some(b => b.faz === 'desvantagem') || contra.some(b => b.faz === 'desvantagem');
   const d20 = rolaD20(ctx.rolar, vantagem === desv ? 'normal' : vantagem ? 'vantagem' : 'desvantagem');
   const extras = boosts.filter(b => b.faz === 'dado_bonus').map(b => {
     const r = rolaExpressao(String(b.dado), ctx.rolar);
@@ -541,6 +576,7 @@ function rolaAtaque(ctx          , alvo        )                                
   const critico = d20.natural === 20, acertou = critico || (d20.natural !== 1 && total >= ca);
   emite(ctx, { tipo: 'rolagem', motivo: 'ataque', quem: ctx.conjurador, alvos: [alvo], expressao: '1d20', dados: d20.faces,
     total, bonus: ctx.ataque, ca, acertou, critico, ...(extras.length ? { extras } : {}) });
+  consomeUmaVez(ctx, ctx.conjurador, boosts.filter(b => b.faz === 'dado_bonus'));
   return { acertou, critico };
 }
 
@@ -592,19 +628,62 @@ function aplicaStatus(ctx          , portador        , ef        )       {
 }
 
 // ── Os efeitos de fábrica (o registro aceita mais) ───────────────────────────────────────────────────────────────
+/**
+ * Quantas vezes o efeito cai neste alvo quando `distribui` reparte N peças (os dardos dos Mísseis Mágicos): o alvo
+ * repetido na lista leva uma peça por vez que aparece (a lista inteira tem de somar N); sem repetição, as N peças se
+ * dividem por igual, e as que sobram vão aos primeiros da lista.
+ */
+function vezesNoAlvo(ctx          , alvo        , pecas        )         {
+  const lista = (ctx.entrada.alvos ?? []).map(a => a.id), unicos = [...new Set(lista)];
+  if (lista.length !== unicos.length) {
+    if (lista.length !== pecas) recusa(`reparta os ${pecas} entre os alvos (a lista tem ${lista.length})`);
+    return lista.filter(id => id === alvo).length;
+  }
+  const i = unicos.indexOf(alvo), n = Math.max(1, unicos.length);
+  return Math.floor(pecas / n) + (i >= 0 && i < pecas % n ? 1 : 0);
+}
+
 const EFEITOS_DE_FABRICA                                             = {
   dano: (ctx, ef, alvo) => {
     if (!alvo) return;
     const dados = String(resolve(ef.dados, ctx.params)), chave = ef.rolagem === undefined ? null : String(ef.rolagem);
     const critico = ctx.critico.has(alvo);
+    const vezes = ef.distribui !== undefined ? vezesNoAlvo(ctx, alvo, numero(ef.distribui, ctx.params)) : 1;
+    for (let i = 0; i < vezes; i++) {
+      let rolado = chave ? ctx.compartilhados.get(chave) : undefined;
+      if (!rolado) {
+        rolado = rolaExpressao(dados, ctx.rolar, critico);
+        if (chave) ctx.compartilhados.set(chave, rolado);
+        emite(ctx, { tipo: 'rolagem', motivo: 'dano', quem: ctx.conjurador, expressao: rolado.expressao, dados: rolado.dados,
+          total: rolado.total, ...(chave ? {} : { alvos: [alvo] }), ...(critico ? { critico: true } : {}) });
+      }
+      emiteDano(ctx, alvo, rolado.total, !!ef.metade, String(resolve(ef.tipo, ctx.params)));
+    }
+  },
+  /** A cura: os dados (+ o mod. de conjuração com `soma_mod`) até o PV máximo. `exceto_tags` (morto-vivo, constructo) = sem
+   *  efeito nele. `rolagem` (uma chave) = a mesma rolagem para todos os alvos. */
+  cura: (ctx, ef, alvo) => {
+    const quem = ef.alvo === 'conjurador' ? ctx.conjurador : alvo;
+    if (!quem) return;
+    const f = ficha(ctx, quem);
+    const barrada = (Array.isArray(ef.exceto_tags) ? ef.exceto_tags.map(String) : []).find(t => f.tags?.includes(t));
+    const modC = ef.soma_mod ? ctx.modConj : 0;
+    if (barrada) {
+      emite(ctx, { tipo: 'cura', alvo: quem, fonte: ctx.conjurador, magia: ctx.origem, bruto: 0, mod: 0, quantia: 0, pvAntes: f.pv,
+        pvDepois: f.pv, semEfeito: barrada });
+      return;
+    }
+    const chave = ef.rolagem === undefined ? null : String(ef.rolagem);
     let rolado = chave ? ctx.compartilhados.get(chave) : undefined;
     if (!rolado) {
-      rolado = rolaExpressao(dados, ctx.rolar, critico);
+      rolado = rolaExpressao(String(resolve(ef.dados, ctx.params)), ctx.rolar);
       if (chave) ctx.compartilhados.set(chave, rolado);
-      emite(ctx, { tipo: 'rolagem', motivo: 'dano', quem: ctx.conjurador, expressao: rolado.expressao, dados: rolado.dados,
-        total: rolado.total, ...(chave ? {} : { alvos: [alvo] }), ...(critico ? { critico: true } : {}) });
+      emite(ctx, { tipo: 'rolagem', motivo: 'cura', quem: ctx.conjurador, expressao: rolado.expressao, dados: rolado.dados,
+        total: rolado.total, ...(chave ? {} : { alvos: [quem] }) });
     }
-    emiteDano(ctx, alvo, rolado.total, !!ef.metade, String(resolve(ef.tipo, ctx.params)));
+    const quantia = Math.max(0, rolado.total + modC), pvDepois = Math.min(f.pvMax, f.pv + quantia);
+    emite(ctx, { tipo: 'cura', alvo: quem, fonte: ctx.conjurador, magia: ctx.origem, bruto: rolado.total, mod: modC, quantia,
+      pvAntes: f.pv, pvDepois });
   },
   status: (ctx, ef, alvo) => {
     const portador = ef.alvo === 'conjurador' ? ctx.conjurador : alvo;
@@ -671,7 +750,7 @@ function criaRegistro()           {
   return {
     magias: new Map(), status: new Map(), zonas: new Map(),
     efeitos: new Map(Object.entries(EFEITOS_DE_FABRICA)), condicoes: new Map(Object.entries(CONDICOES_DE_FABRICA)),
-    boosts: new Set(['dado_bonus', 'ca', 'imune_a_magia', 'vantagem', 'desvantagem', 'resistencia']),
+    boosts: new Set(['dado_bonus', 'ca', 'ca_base', 'ca_minima', 'imune_a_magia', 'vantagem', 'desvantagem', 'resistencia']),
     gatilhos: new Set(['ao_acertar', 'ao_entrar', 'inicio_da_vez', 'fim_da_vez', 'ao_sair', 'ao_levar_dano']),
     tiposDeMira: new Set(['alvos', 'si', 'area', 'ponto']),
   };
@@ -794,7 +873,8 @@ function executa(entrada         , rolar         , reg          )        {
   const atributo = conj.atributoDeConjuracao, modDeConjuracao = atributo ? conj.mods?.[atributo] ?? 0 : 0;
   const ctx           = { reg, rolar, entrada, eventos: [], fichas, origem: '', conjurador: conj.id, circulo: entrada.circulo ?? 0,
     params: {}, cd: conj.cd ?? 8 + (conj.prof ?? 0) + modDeConjuracao, ataque: conj.ataqueMagico ?? (conj.prof ?? 0) + modDeConjuracao,
-    concentracao: false, resultado: new Map(), critico: new Set(), compartilhados: new Map(), caAntes: caEfetiva(reg, conj) };
+    concentracao: false, resultado: new Map(), critico: new Set(), compartilhados: new Map(), caAntes: caEfetiva(reg, conj),
+    modConj: modDeConjuracao };
   try {
     const modo = entrada.modo ?? 'conjurar';
     if (modo === 'conjurar') modoConjurar(ctx);
@@ -825,9 +905,60 @@ return { default: {"magia":{"id":"shield","nome":"Escudo Arcano","nivel":1,"esco
 __m["src/jogo/regras/magias/defs/moonbeam.json"] = (function () {
 return { default: {"magia":{"id":"moonbeam","nome":"Raio Lunar","nivel":2,"escola":"evocacao","custo":{"acao":1,"espaco":2},"concentracao":true,"duracao":{"turnos":10},"mira":{"tipo":"ponto","alcance_m":36,"raio_m":1.5,"forma":"cilindro"},"params":{"dano":"2d10"},"porNivel":{"3":{"dano":"3d10"},"4":{"dano":"4d10"},"5":{"dano":"5d10"},"6":{"dano":"6d10"},"7":{"dano":"7d10"},"8":{"dano":"8d10"},"9":{"dano":"9d10"}},"efeitos":[{"quando":"sempre","alvo":"ponto","faz":"zona","id":"raio_lunar","params":{"dano":"$dano"}},{"quando":"sempre","alvo":"conjurador","faz":"status","id":"dono_raio_lunar"}],"notas":["PHB: 120 ft, cilindro de 5 ft de raio e 40 ft de altura, concentração 1 min; ao entrar pela 1ª vez no turno ou começar a vez dentro: TR de CON, 2d10 radiante, metade no sucesso (metamorfo com desvantagem); +1d10 por espaço acima do 2º; ação para mover até 60 ft.","BG3: não é superfície — invoca um objeto invisível com a aura MOONBEAM_AURA, e mover é a ação concedida Target_Moonbeam_Move.","Lafiga hoje (zonasDaMagia `raio-lunar`): os mesmos números, uma vez por turno, móvel com a ação (60 ft); falta a desvantagem do metamorfo."]},"zonas":[{"id":"raio_lunar","nome":"Raio Lunar","forma":"cilindro","raio_m":1.5,"altura_m":12,"movel":{"alcance_m":18},"aura":{"gatilhos":["ao_entrar","inicio_da_vez"],"uma_vez_por_turno":true,"rolagem":{"tipo":"tr","atributo":"con","desvantagem_se":{"teste":"alvo_tem_tag","tag":"metamorfo"}},"efeitos":[{"quando":"falha","faz":"dano","dados":"$dano","tipo":"radiante"},{"quando":"sucesso","faz":"dano","dados":"$dano","tipo":"radiante","metade":true}]}}],"status":[{"id":"dono_raio_lunar","nome":"Raio Lunar (conjurador)","tom":"bom","concede":[{"id":"mover_raio_lunar","nome":"Mover o Raio Lunar","custo":{"acao":1},"efeitos":[{"faz":"mover_zona","zona":"raio_lunar"}]}]}]} };
 })();
+__m["src/jogo/regras/magias/defs/bane.json"] = (function () {
+return { default: {"magia":{"id":"bane","nome":"Perdição","nivel":1,"escola":"encantamento","custo":{"acao":1,"espaco":1},"concentracao":true,"duracao":{"turnos":10},"mira":{"tipo":"alvos","n":"$n","alcance_m":9,"quem":"inimigos"},"rolagem":{"tipo":"tr","atributo":"car"},"params":{"n":3},"porNivel":{"2":{"n":4},"3":{"n":5},"4":{"n":6},"5":{"n":7},"6":{"n":8},"7":{"n":9},"8":{"n":10},"9":{"n":11}},"efeitos":[{"quando":"falha","faz":"status","id":"perdicao"}],"notas":["PHB: até 3 criaturas a 30 ft, TR de CAR; na falha, −1d4 nas jogadas de ataque e nos TR; concentração, 1 min; +1 alvo por espaço acima do 1º.","BG3: Target_Bane, o mesmo −1d4 (o boost RollBonus negativo).","Lafiga hoje (PartyBuffPanel `bane`, createBaneBuff): o −1d4 no ataque e no TR, posto à mão no painel."]},"status":[{"id":"perdicao","nome":"Perdição","tom":"ruim","boosts":[{"faz":"dado_bonus","em":"ataque","dado":"-1d4"},{"faz":"dado_bonus","em":"tr","dado":"-1d4"}]}]} };
+})();
+__m["src/jogo/regras/magias/defs/shield-of-faith.json"] = (function () {
+return { default: {"magia":{"id":"shield-of-faith","nome":"Escudo da Fé","nivel":1,"escola":"abjuracao","custo":{"bonus":1,"espaco":1},"concentracao":true,"duracao":{"turnos":100},"mira":{"tipo":"alvos","n":1,"alcance_m":18,"quem":"aliados"},"efeitos":[{"quando":"sempre","faz":"status","id":"escudo_da_fe"}],"notas":["PHB: ação bônus, uma criatura a 60 ft, +2 de CA; concentração, até 10 min. Não sobe de nível.","BG3: Target_ShieldOfFaith, AC(2).","Lafiga hoje: os +2 de CA pelo spellRuntimeProfiles (buff de CA)."]},"status":[{"id":"escudo_da_fe","nome":"Escudo da Fé","tom":"bom","boosts":[{"faz":"ca","valor":2}]}]} };
+})();
+__m["src/jogo/regras/magias/defs/mage-armor.json"] = (function () {
+return { default: {"magia":{"id":"mage-armor","nome":"Armadura Arcana","nivel":1,"escola":"abjuracao","custo":{"acao":1,"espaco":1},"duracao":{"turnos":4800},"mira":{"tipo":"alvos","n":1,"alcance_m":1.5,"quem":"aliados"},"efeitos":[{"quando":"sempre","faz":"status","id":"armadura_arcana"}],"notas":["PHB: toque, uma criatura sem armadura; a CA base vira 13 + DES; 8 horas; acaba se vestir armadura.","BG3: Target_MageArmor, a CA base 13 + DES (sem armadura).","O núcleo não sabe da armadura vestida: o `ca_base` vale só se 13 + DES for maior que a CA de agora (quem tem armadura melhor não perde)."]},"status":[{"id":"armadura_arcana","nome":"Armadura Arcana","tom":"bom","boosts":[{"faz":"ca_base","valor":13,"mais":"des"}]}]} };
+})();
+__m["src/jogo/regras/magias/defs/barkskin.json"] = (function () {
+return { default: {"magia":{"id":"barkskin","nome":"Pele de Árvore","nivel":2,"escola":"transmutacao","custo":{"acao":1,"espaco":2},"concentracao":true,"duracao":{"turnos":600},"mira":{"tipo":"alvos","n":1,"alcance_m":1.5,"quem":"aliados"},"efeitos":[{"quando":"sempre","faz":"status","id":"pele_de_arvore"}],"notas":["PHB: toque, a CA do alvo não fica abaixo de 16, seja qual for a armadura; concentração, até 1 hora.","BG3: Target_Barkskin, a CA mínima 16.","O piso vale depois de somar os outros status (o `ca_minima`)."]},"status":[{"id":"pele_de_arvore","nome":"Pele de Árvore","tom":"bom","boosts":[{"faz":"ca_minima","valor":16}]}]} };
+})();
+__m["src/jogo/regras/magias/defs/blur.json"] = (function () {
+return { default: {"magia":{"id":"blur","nome":"Borrão","nivel":2,"escola":"ilusao","custo":{"acao":1,"espaco":2},"concentracao":true,"duracao":{"turnos":10},"mira":{"tipo":"si"},"efeitos":[{"quando":"sempre","alvo":"conjurador","faz":"status","id":"borrao"}],"notas":["PHB: o seu corpo fica borrado; quem ataca você tem desvantagem (menos quem não depende da visão); concentração, até 1 min.","BG3: Self_Blur, a desvantagem para quem ataca.","A visão às cegas e a visão verdadeira ainda não estão no núcleo: a desvantagem vale contra todos."]},"status":[{"id":"borrao","nome":"Borrão","tom":"bom","boosts":[{"faz":"desvantagem","em":"ataque_contra"}]}]} };
+})();
+__m["src/jogo/regras/magias/defs/resistance.json"] = (function () {
+return { default: {"magia":{"id":"resistance","nome":"Resistência","nivel":0,"escola":"abjuracao","custo":{"acao":1},"concentracao":true,"duracao":{"turnos":10},"mira":{"tipo":"alvos","n":1,"alcance_m":1.5,"quem":"aliados"},"efeitos":[{"quando":"sempre","faz":"status","id":"resistencia"}],"notas":["PHB: truque, toque; uma vez, antes de acabar, o alvo soma 1d4 num TR; concentração, até 1 min.","BG3: Target_Resistance, o +1d4 nos TR.","O d4 é de uso único (`uma_vez`): no primeiro TR o status sai."]},"status":[{"id":"resistencia","nome":"Resistência","tom":"bom","boosts":[{"faz":"dado_bonus","em":"tr","dado":"1d4","uma_vez":true}]}]} };
+})();
+__m["src/jogo/regras/magias/defs/blade-ward.json"] = (function () {
+return { default: {"magia":{"id":"blade-ward","nome":"Proteção contra Lâminas","nivel":0,"escola":"abjuracao","custo":{"acao":1},"mira":{"tipo":"si"},"efeitos":[{"quando":"sempre","alvo":"conjurador","faz":"status","id":"protecao_contra_laminas","turnos":1}],"notas":["PHB: truque; até o fim da sua próxima vez, resistência ao dano de concussão, cortante e perfurante de ataques com arma.","BG3: Self_BladeWard, 2 rodadas.","Só arma (`so_arma`): o dano de magia do núcleo não passa por ela; a mesa e o motor leem para os ataques com arma."]},"status":[{"id":"protecao_contra_laminas","nome":"Proteção contra Lâminas","tom":"bom","boosts":[{"faz":"resistencia","tipo":"concussao","so_arma":true},{"faz":"resistencia","tipo":"cortante","so_arma":true},{"faz":"resistencia","tipo":"perfurante","so_arma":true}]}]} };
+})();
+__m["src/jogo/regras/magias/defs/stoneskin.json"] = (function () {
+return { default: {"magia":{"id":"stoneskin","nome":"Pele de Pedra","nivel":4,"escola":"abjuracao","custo":{"acao":1,"espaco":4},"concentracao":true,"duracao":{"turnos":600},"mira":{"tipo":"alvos","n":1,"alcance_m":1.5,"quem":"aliados"},"efeitos":[{"quando":"sempre","faz":"status","id":"pele_de_pedra"}],"notas":["PHB: toque; resistência ao dano NÃO mágico de concussão, cortante e perfurante; concentração, até 1 hora.","BG3: Target_Stoneskin, a resistência física.","Não mágico (`nao_magico`): o dano de magia do núcleo nunca é; a mesa e o motor leem para os ataques sem magia."]},"status":[{"id":"pele_de_pedra","nome":"Pele de Pedra","tom":"bom","boosts":[{"faz":"resistencia","tipo":"concussao","nao_magico":true},{"faz":"resistencia","tipo":"cortante","nao_magico":true},{"faz":"resistencia","tipo":"perfurante","nao_magico":true}]}]} };
+})();
+__m["src/jogo/regras/magias/defs/magic-missile.json"] = (function () {
+return { default: {"magia":{"id":"magic-missile","nome":"Mísseis Mágicos","nivel":1,"escola":"evocacao","custo":{"acao":1,"espaco":1},"mira":{"tipo":"alvos","n":"$dardos","alcance_m":36},"params":{"dardos":3},"porNivel":{"2":{"dardos":4},"3":{"dardos":5},"4":{"dardos":6},"5":{"dardos":7},"6":{"dardos":8},"7":{"dardos":9},"8":{"dardos":10},"9":{"dardos":11}},"efeitos":[{"quando":"sempre","faz":"dano","dados":"1d4+1","tipo":"energia","distribui":"$dardos"}],"notas":["PHB: 3 dardos a 120 ft, cada um acerta sozinho 1d4 + 1 de energia; +1 dardo por espaço acima do 1º; o Escudo anula.","BG3: Projectile_MagicMissile, um dado por dardo.","Os dardos: o alvo repetido na lista leva um por vez; sem repetição, dividem por igual e o resto vai aos primeiros. Cada dardo é uma rolagem e um dano (a concentração testa por dardo)."]}} };
+})();
+__m["src/jogo/regras/magias/defs/inflict-wounds.json"] = (function () {
+return { default: {"magia":{"id":"inflict-wounds","nome":"Infligir Ferimentos","nivel":1,"escola":"necromancia","custo":{"acao":1,"espaco":1},"mira":{"tipo":"alvos","n":1,"alcance_m":1.5},"rolagem":{"tipo":"ataque","alcance":"corpo_a_corpo"},"params":{"dano":"3d10"},"porNivel":{"2":{"dano":"4d10"},"3":{"dano":"5d10"},"4":{"dano":"6d10"},"5":{"dano":"7d10"},"6":{"dano":"8d10"},"7":{"dano":"9d10"},"8":{"dano":"10d10"},"9":{"dano":"11d10"}},"efeitos":[{"quando":"acerto","faz":"dano","dados":"$dano","tipo":"necrotico"}],"notas":["PHB: ataque de magia corpo a corpo; 3d10 necrótico; +1d10 por espaço acima do 1º.","BG3: Target_InflictWounds, os mesmos números."]}} };
+})();
+__m["src/jogo/regras/magias/defs/shatter.json"] = (function () {
+return { default: {"magia":{"id":"shatter","nome":"Despedaçar","nivel":2,"escola":"evocacao","custo":{"acao":1,"espaco":2},"mira":{"tipo":"area","alcance_m":18,"raio_m":3,"forma":"esfera"},"rolagem":{"tipo":"tr","atributo":"con","desvantagem_se":{"teste":"alvo_tem_tag","tag":"inorganico"}},"params":{"dano":"3d8"},"porNivel":{"3":{"dano":"4d8"},"4":{"dano":"5d8"},"5":{"dano":"6d8"},"6":{"dano":"7d8"},"7":{"dano":"8d8"},"8":{"dano":"9d8"},"9":{"dano":"10d8"}},"efeitos":[{"quando":"falha","faz":"dano","dados":"$dano","tipo":"trovao","rolagem":"estrondo"},{"quando":"sucesso","faz":"dano","dados":"$dano","tipo":"trovao","metade":true,"rolagem":"estrondo"}],"notas":["PHB: esfera de 10 ft a 60 ft, TR de CON, 3d8 de trovão, metade no sucesso; a criatura de material inorgânico (pedra, cristal, metal) tem desvantagem; +1d8 por espaço acima do 2º.","BG3: Target_Shatter, os mesmos números.","A desvantagem lê a tag `inorganico` da ficha."]}} };
+})();
+__m["src/jogo/regras/magias/defs/arms-of-hadar.json"] = (function () {
+return { default: {"magia":{"id":"arms-of-hadar","nome":"Braços de Hadar","nivel":1,"escola":"conjuracao","custo":{"acao":1,"espaco":1},"mira":{"tipo":"area","raio_m":3,"forma":"esfera","quem":"em_volta"},"rolagem":{"tipo":"tr","atributo":"for"},"params":{"dano":"2d6"},"porNivel":{"2":{"dano":"3d6"},"3":{"dano":"4d6"},"4":{"dano":"5d6"},"5":{"dano":"6d6"},"6":{"dano":"7d6"},"7":{"dano":"8d6"},"8":{"dano":"9d6"},"9":{"dano":"10d6"}},"efeitos":[{"quando":"falha","faz":"dano","dados":"$dano","tipo":"necrotico","rolagem":"tentaculos"},{"quando":"falha","faz":"status","id":"sem_reacao","turnos":1},{"quando":"sucesso","faz":"dano","dados":"$dano","tipo":"necrotico","metade":true,"rolagem":"tentaculos"}],"notas":["PHB: cada criatura a 10 ft de você, TR de FOR; na falha, 2d6 necrótico e não pode reagir até a vez dela; metade no sucesso; +1d6 por espaço acima do 1º.","BG3: Shout_ArmsOfHadar, os mesmos números.","O \"sem reação\" é o status `sem_reacao` (o motor e a mesa leem para tirar a reação)."]},"status":[{"id":"sem_reacao","nome":"Sem reação","tom":"ruim","remove_quando":["inicio_da_vez_do_alvo"]}]} };
+})();
+__m["src/jogo/regras/magias/defs/cure-wounds.json"] = (function () {
+return { default: {"magia":{"id":"cure-wounds","nome":"Curar Ferimentos","nivel":1,"escola":"evocacao","custo":{"acao":1,"espaco":1},"mira":{"tipo":"alvos","n":1,"alcance_m":1.5,"quem":"aliados"},"params":{"cura":"1d8"},"porNivel":{"2":{"cura":"2d8"},"3":{"cura":"3d8"},"4":{"cura":"4d8"},"5":{"cura":"5d8"},"6":{"cura":"6d8"},"7":{"cura":"7d8"},"8":{"cura":"8d8"},"9":{"cura":"9d8"}},"efeitos":[{"quando":"sempre","faz":"cura","dados":"$cura","soma_mod":true,"exceto_tags":["morto-vivo","constructo"]}],"notas":["PHB: toque; 1d8 + o mod. de conjuração; sem efeito em morto-vivo e constructo; +1d8 por espaço acima do 1º.","BG3: Target_CureWounds, os mesmos números."]}} };
+})();
+__m["src/jogo/regras/magias/defs/healing-word.json"] = (function () {
+return { default: {"magia":{"id":"healing-word","nome":"Palavra Curativa","nivel":1,"escola":"evocacao","custo":{"bonus":1,"espaco":1},"mira":{"tipo":"alvos","n":1,"alcance_m":18,"quem":"aliados"},"params":{"cura":"1d4"},"porNivel":{"2":{"cura":"2d4"},"3":{"cura":"3d4"},"4":{"cura":"4d4"},"5":{"cura":"5d4"},"6":{"cura":"6d4"},"7":{"cura":"7d4"},"8":{"cura":"8d4"},"9":{"cura":"9d4"}},"efeitos":[{"quando":"sempre","faz":"cura","dados":"$cura","soma_mod":true,"exceto_tags":["morto-vivo","constructo"]}],"notas":["PHB: ação bônus, 60 ft; 1d4 + o mod. de conjuração; sem efeito em morto-vivo e constructo; +1d4 por espaço acima do 1º.","BG3: Target_HealingWord, os mesmos números."]}} };
+})();
+__m["src/jogo/regras/magias/defs/prayer-of-healing.json"] = (function () {
+return { default: {"magia":{"id":"prayer-of-healing","nome":"Oração de Cura","nivel":2,"escola":"evocacao","custo":{"acao":1,"espaco":2},"mira":{"tipo":"alvos","n":6,"alcance_m":9,"quem":"aliados"},"params":{"cura":"2d8"},"porNivel":{"3":{"cura":"3d8"},"4":{"cura":"4d8"},"5":{"cura":"5d8"},"6":{"cura":"6d8"},"7":{"cura":"7d8"},"8":{"cura":"8d8"},"9":{"cura":"9d8"}},"efeitos":[{"quando":"sempre","faz":"cura","dados":"$cura","soma_mod":true,"exceto_tags":["morto-vivo","constructo"]}],"notas":["PHB: até 6 criaturas a 30 ft; 2d8 + o mod. de conjuração; 10 minutos de conjuração; +1d8 por espaço acima do 2º.","BG3 e Lafiga: 1 ação (o combate não tem conjuração de 10 min)."]}} };
+})();
+__m["src/jogo/regras/magias/defs/mass-healing-word.json"] = (function () {
+return { default: {"magia":{"id":"mass-healing-word","nome":"Palavra Curativa em Massa","nivel":3,"escola":"evocacao","custo":{"bonus":1,"espaco":3},"mira":{"tipo":"alvos","n":6,"alcance_m":18,"quem":"aliados"},"params":{"cura":"1d4"},"porNivel":{"4":{"cura":"2d4"},"5":{"cura":"3d4"},"6":{"cura":"4d4"},"7":{"cura":"5d4"},"8":{"cura":"6d4"},"9":{"cura":"7d4"}},"efeitos":[{"quando":"sempre","faz":"cura","dados":"$cura","soma_mod":true,"exceto_tags":["morto-vivo","constructo"]}],"notas":["PHB: ação bônus, até 6 criaturas a 60 ft; 1d4 + o mod. de conjuração; +1d4 por espaço acima do 3º.","Um dado por alvo (o BG3 rola por alvo)."]}} };
+})();
+__m["src/jogo/regras/magias/defs/mass-cure-wounds.json"] = (function () {
+return { default: {"magia":{"id":"mass-cure-wounds","nome":"Curar Ferimentos em Massa","nivel":5,"escola":"evocacao","custo":{"acao":1,"espaco":5},"mira":{"tipo":"alvos","n":6,"alcance_m":18,"quem":"aliados"},"params":{"cura":"3d8"},"porNivel":{"6":{"cura":"4d8"},"7":{"cura":"5d8"},"8":{"cura":"6d8"},"9":{"cura":"7d8"}},"efeitos":[{"quando":"sempre","faz":"cura","dados":"$cura","soma_mod":true,"exceto_tags":["morto-vivo","constructo"]}],"notas":["PHB: até 6 criaturas numa esfera de 30 ft a 60 ft; 3d8 + o mod. de conjuração; +1d8 por espaço acima do 5º.","A esfera: o núcleo recebe os alvos já escolhidos (a tela confere a esfera); um dado por alvo."]}} };
+})();
 __m["src/jogo/regras/magias/definicoes.ts"] = (function () {
 /**
- * As DEFINIÇÕES de fábrica (doc 56, Fase 1): as 5 magias de prova, em JSON (`defs/*.json`), registradas no registro
+ * As DEFINIÇÕES de fábrica (doc 56, Fase 1 e os lotes A e B do §11): as 5 magias de prova e as dos lotes, em JSON (`defs/*.json`), registradas no registro
  * padrão. A magia nova entra aqui: o JSON em `defs/` e uma linha em `PACOTES` (o teste do esquema confere todas).
  */
 const bless = __m["src/jogo/regras/magias/defs/bless.json"].default;
@@ -835,10 +966,30 @@ const fireball = __m["src/jogo/regras/magias/defs/fireball.json"].default;
 const hex = __m["src/jogo/regras/magias/defs/hex.json"].default;
 const shield = __m["src/jogo/regras/magias/defs/shield.json"].default;
 const moonbeam = __m["src/jogo/regras/magias/defs/moonbeam.json"].default;
+// Doc 56 §11, lotes A (status com bônus) e B (dano e cura por círculo).
+const bane = __m["src/jogo/regras/magias/defs/bane.json"].default;
+const shieldOfFaith = __m["src/jogo/regras/magias/defs/shield-of-faith.json"].default;
+const mageArmor = __m["src/jogo/regras/magias/defs/mage-armor.json"].default;
+const barkskin = __m["src/jogo/regras/magias/defs/barkskin.json"].default;
+const blur = __m["src/jogo/regras/magias/defs/blur.json"].default;
+const resistance = __m["src/jogo/regras/magias/defs/resistance.json"].default;
+const bladeWard = __m["src/jogo/regras/magias/defs/blade-ward.json"].default;
+const stoneskin = __m["src/jogo/regras/magias/defs/stoneskin.json"].default;
+const magicMissile = __m["src/jogo/regras/magias/defs/magic-missile.json"].default;
+const inflictWounds = __m["src/jogo/regras/magias/defs/inflict-wounds.json"].default;
+const shatter = __m["src/jogo/regras/magias/defs/shatter.json"].default;
+const armsOfHadar = __m["src/jogo/regras/magias/defs/arms-of-hadar.json"].default;
+const cureWounds = __m["src/jogo/regras/magias/defs/cure-wounds.json"].default;
+const healingWord = __m["src/jogo/regras/magias/defs/healing-word.json"].default;
+const prayerOfHealing = __m["src/jogo/regras/magias/defs/prayer-of-healing.json"].default;
+const massHealingWord = __m["src/jogo/regras/magias/defs/mass-healing-word.json"].default;
+const massCureWounds = __m["src/jogo/regras/magias/defs/mass-cure-wounds.json"].default;
 const { criaRegistro, registraPacote } = __m["src/jogo/regras/magias/executor.ts"];
                                                
 
-const PACOTES                           = [bless, fireball, hex, shield, moonbeam]                              ;
+const PACOTES                           = [bless, fireball, hex, shield, moonbeam,
+  bane, shieldOfFaith, mageArmor, barkskin, blur, resistance, bladeWard, stoneskin, magicMissile, inflictWounds, shatter, armsOfHadar, cureWounds, healingWord, prayerOfHealing, massHealingWord, massCureWounds,
+]                              ;
 /** Os ids (apiIndex) que o núcleo resolve hoje: a bandeira do cliente e o servidor só mandam estes. */
 const MAGIAS_DO_NUCLEO                    = PACOTES.map(p => p.magia.id);
 
