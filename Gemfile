@@ -41,6 +41,10 @@ gem 'fastimage'
 
 gem 'google_drive'
 
+# V8 embutido: roda o núcleo das regras de magia (o mesmo TS do jogo, empacotado em vendor/regras/regras-magias.js) no
+# servidor, que vira a autoridade da conjuração (doc 56). Não roda no Windows: usar pelo Docker.
+gem 'mini_racer', '~> 0.16'
+
 # SDK oficial da Anthropic: o assistente de regras (POST /api/v1/assistente)
 gem 'anthropic', '~> 2.17', require: false # carregada em config/initializers/anthropic.rb
 # Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin AJAX possible

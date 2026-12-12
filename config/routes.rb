@@ -285,6 +285,7 @@ Rails.application.routes.draw do
                 post :record_death_save
                 post :cast_spell                  # Fase 6D — consome spell slot em runtime_state
                 post :record_concentration_save   # Fase 6F — resolve CON save após dano
+                post :resolve_spell               # Doc 56 — SERVER-AUTH: o núcleo das regras de magia (mini_racer)
               end
               collection do
                 post :reorder
@@ -476,6 +477,7 @@ Rails.application.routes.draw do
               post :pulso
               post :assume
               post :fim
+              post :conjura   # doc 56: a magia resolvida pelo núcleo das regras, com a semente e o contador do encontro
             end
           end
           # a vila, o sobrevivente, as necessidades, a coleta, o acampamento, o clima e a saúde (o resto do DD-138)

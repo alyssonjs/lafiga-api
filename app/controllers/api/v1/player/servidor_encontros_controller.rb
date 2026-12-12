@@ -42,6 +42,18 @@ class Api::V1::Player::ServidorEncontrosController < ApplicationController
     responde Servidores::Encontros.assume!(@servidor, @current_user, params[:id])
   end
 
+  # doc 56 — { v, entrada } (o retrato do motor do anfitrião, sem os dados) → { encontro, resolucao: { eventos, dados } };
+  # a semente e o contador são os do encontro. 503 quando o núcleo não está neste servidor (o anfitrião rola local).
+  def conjura
+    entrada = params.require(:entrada).permit!.to_h
+    r = Servidores::Encontros.conjura!(@servidor, @current_user, params[:id], v: params.require(:v), entrada: entrada)
+    render json: { encontro: Servidores::Encontros.para_api(r[:encontro]), resolucao: r[:resolucao] }
+  rescue Regras::Magias::Indisponivel => e
+    render json: { errors: "núcleo das regras indisponível: #{e.message}" }, status: :service_unavailable
+  rescue Regras::Magias::Erro => e
+    render json: { errors: e.message }, status: :unprocessable_entity
+  end
+
   # { como, mortas: [] } → { encontro, mortas (conferidas), recusadas }
   def fim
     r = Servidores::Encontros.fim!(@servidor, @current_user, params[:id], como: params.require(:como),

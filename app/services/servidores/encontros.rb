@@ -95,6 +95,44 @@ module Servidores
       e
     end
 
+    # A MAGIA PELO NÚCLEO DAS REGRAS (doc 56): o anfitrião manda o retrato que o motor dele montou (`entrada`, a do
+    # `esquema.ts`, sem os dados); o servidor confere o retrato contra o último estado guardado (os ids, os PV, a CA),
+    # roda o núcleo com a SEMENTE do encontro a partir do contador (`dados`) e avança o contador pelo que saiu. O estado
+    # não muda aqui: o anfitrião aplica os eventos no motor e manda o `passo` (com `dados` ≥ o novo contador).
+    def conjura!(servidor, conta, id, v:, entrada:)
+      e = le!(servidor, id)
+      raise Recusa.new('só o anfitrião conjura pelo servidor', :forbidden) unless e['anfitriao'] == conta.id
+      raise Recusa.new("versão #{v} fora da vez (o encontro está na #{e['v']})", :conflict) unless v.to_i == e['v']
+      raise Recusa, 'entrada da magia ausente' unless entrada.is_a?(Hash)
+      raise Recusa, 'entrada da magia grande demais' if entrada.to_json.bytesize > BYTES_DO_ESTADO
+
+      confere_retrato!(e['estado'], entrada)
+      saida = Regras::Magias.conjura(entrada.except('dados').merge('dados' => { 'semente' => e['semente'], 'inicio' => e['dados'] }))
+      recusa = Array(saida['eventos']).find { |ev| ev['tipo'] == 'recusa' }
+      raise Recusa, recusa['motivo'] if recusa
+
+      e['dados'] = e['dados'] + saida.dig('dados', 'usados').to_i
+      grava!(e)
+      publica!(e, 'conjura', conta, eventos: saida['eventos'])
+      { encontro: e, resolucao: saida.slice('eventos', 'dados') }
+    end
+
+    # o retrato do anfitrião bate com o estado guardado: toda ficha é de um combatente do `turnOrder`, com os mesmos PV
+    # e a mesma CA (o resto — mods, TR, CD — vem do motor dele; a Fase 2 os guarda no estado)
+    def confere_retrato!(estado, entrada)
+      ordem = estado.is_a?(Hash) ? Array(estado['turnOrder']).select { |c| c.is_a?(Hash) } : []
+      por_id = ordem.index_by { |c| c['id'].to_s }
+      fichas = [entrada['conjurador'], *Array(entrada['alvos']), *Array(entrada['cena'])].compact
+      raise Recusa, 'retrato sem conjurador' unless entrada['conjurador'].is_a?(Hash)
+
+      fichas.each do |f|
+        c = por_id[f['id'].to_s]
+        raise Recusa, "retrato com quem não está no encontro: #{f['id']}" unless c
+        raise Recusa, "retrato com PV diferente do estado (#{f['id']})" if c.key?('hp') && c['hp'].to_i != f['pv'].to_i
+        raise Recusa, "retrato com CA diferente do estado (#{f['id']})" if c.key?('ac') && c['ac'].to_i != f['ca'].to_i
+      end
+    end
+
     # o anfitrião calado por `FALHA_S`: o participante que pediu assume (o estado e a conta dos dados seguem)
     def assume!(servidor, conta, id, agora: Time.current)
       e = le!(servidor, id)
