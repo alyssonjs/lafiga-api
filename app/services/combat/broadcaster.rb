@@ -87,6 +87,13 @@ module Combat
       })
     end
 
+    # Doc 56 — a conjuração resolvida no servidor (`ResolveSpellService`): os eventos do núcleo das regras, na ordem,
+    # para as outras telas animarem (o raio, o número que sobe, a zona). O estado chega pelos `combatant_upserted`.
+    def spell_resolved(schedule_id, caster_id:, spell:, events:, seed:)
+      return if suppressed?
+      broadcast(schedule_id, 'spell_resolved', { caster_id: caster_id, spell: spell, events: events, seed: seed })
+    end
+
     # Emitido pelo schedules_controller#update quando METADADOS da mesa mudam:
     # grupos/times de combate, NPCs de ficha vinculados e PJs marcados como
     # "NPC temporário". Diferente dos demais eventos (que carregam estado de

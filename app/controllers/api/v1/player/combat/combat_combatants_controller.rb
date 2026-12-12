@@ -17,10 +17,10 @@ module Api::V1::Player::Combat
     # resultado). Numero alto so viria de cliente com bug ou abuso.
     MAX_TURN_STATE_OPS = 32
 
-    before_action :authorize_write!, except: [:index, :update, :turn_state, :record_death_save, :apply_typed_damage, :resolve_pending_save, :roll_pending_save, :roll_initiative, :consume_bardic_inspiration]
+    before_action :authorize_write!, except: [:index, :update, :turn_state, :record_death_save, :apply_typed_damage, :resolve_pending_save, :roll_pending_save, :roll_initiative, :consume_bardic_inspiration, :resolve_spell]
     before_action :ensure_combat_state!, only: [:create, :reorder]
     before_action :set_combatant,
-                  only: [:update, :turn_state, :destroy, :apply_damage, :apply_typed_damage, :resolve_pending_save, :roll_pending_save, :roll_initiative, :consume_bardic_inspiration, :heal, :record_death_save]
+                  only: [:update, :turn_state, :destroy, :apply_damage, :apply_typed_damage, :resolve_pending_save, :roll_pending_save, :roll_initiative, :consume_bardic_inspiration, :heal, :record_death_save, :resolve_spell]
     before_action :authorize_combatant_update!, only: [:update]
     before_action :authorize_roll_initiative!, only: [:roll_initiative]
     before_action :trace_apply_typed_damage_received!, only: [:apply_typed_damage]
@@ -28,6 +28,7 @@ module Api::V1::Player::Combat
     before_action :authorize_record_death_save!, only: [:record_death_save]
     before_action :authorize_consume_bardic_inspiration!, only: [:consume_bardic_inspiration]
     before_action :authorize_turn_state_ops!, only: [:turn_state]
+    before_action :authorize_resolve_spell!, only: [:resolve_spell]
 
     def index
       cs = @schedule.combat_state
@@ -513,7 +514,60 @@ module Api::V1::Player::Combat
       end
     end
 
+    # Doc 56 — SERVER-AUTH: a conjuração resolvida pelo núcleo das regras (o mesmo TS do jogo, no mini_racer). O
+    # combatente da rota é o CONJURADOR. Body: {
+    #   spell: 'fireball' (o apiIndex; só as magias do núcleo), slot_level: 3,
+    #   target_ids: [combatant_id, ...], choice?: 'sab' (Bruxaria), point?: { x, y } (metros),
+    #   interruption?: { attack: { total, natural?, attacker? } } (Escudo),
+    #   pact?: true (o espaço do pacto do Bruxo), spend_slot?: false (Fase 2: o padrão é o SERVIDOR gastar o espaço)
+    # }
+    # → 200 { resolution: { spell, events, seed, dice_used }, combatants: [...], runtime? (a ficha depois do gasto) }
+    # · 422 { errors } (recusa da regra)
+    # · 503 { errors } (o núcleo não está disponível neste servidor: o cliente usa o caminho local).
+    def resolve_spell
+      result = ::Combat::ResolveSpellService.call(
+        combat_state: @combatant.combat_state,
+        caster: @combatant,
+        spell: params.require(:spell),
+        slot_level: params[:slot_level],
+        target_ids: Array(params[:target_ids]),
+        choice: params[:choice],
+        point: params[:point].respond_to?(:permit) ? params[:point].permit(:x, :y) : nil,
+        interruption: params[:interruption].respond_to?(:permit) ? params[:interruption].permit(attack: [:total, :natural, :attacker]) : nil,
+        current_user: @current_user,
+        spend_slot: params[:spend_slot].to_s != 'false',
+        pact: params[:pact].to_s == 'true',
+      )
+      unless result.success?
+        return render json: { errors: result.errors.full_messages }, status: :unprocessable_entity
+      end
+
+      r = result.result
+      r[:combatants].each { |c| ::Combat::Broadcaster.combatant_upserted(c) }
+      ::Combat::Broadcaster.spell_resolved(@schedule.id, caster_id: @combatant.id, spell: r[:spell], events: r[:events], seed: r[:seed])
+      render json: {
+        resolution: r.slice(:spell, :events, :seed, :dice_used),
+        combatants: ::Combat::Serializers.combatants(r[:combatants]),
+        runtime: r[:runtime],
+      }.compact, status: :ok
+    rescue ::Regras::Magias::Indisponivel => e
+      render json: { errors: "núcleo das regras indisponível: #{e.message}" }, status: :service_unavailable
+    rescue ActionController::ParameterMissing => e
+      render json: { errors: e.message }, status: :unprocessable_entity
+    end
+
     private
+
+    # Autz do resolve_spell: o DM sempre; o jogador só com o PRÓPRIO combatente (o PC ou o invocado dele) e, fora o
+    # Escudo (reação), só na vez dele.
+    def authorize_resolve_spell!
+      return if site_or_table_dm?
+      if player_owns_combatant? && (params[:spell].to_s == 'shield' || current_turn_combatant&.id == @combatant.id)
+        return
+      end
+
+      render json: { error: 'apenas o DM ou o dono do conjurador, na vez dele, resolve a magia' }, status: :forbidden
+    end
 
     def ensure_combat_state!
       @combat_state = @schedule.combat_state

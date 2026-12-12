@@ -19,13 +19,18 @@ module Servidores
     BYTES_DO_ESTADO = 12_000
 
     class Recusa < StandardError
-      attr_reader :status
+      attr_reader :status, :extra
 
-      def initialize(msg, status = :unprocessable_entity)
+      # `extra`: o que vai junto do `errors` na resposta (doc 56 Fase 2: o 409 do passo leva a conjura que já valeu)
+      def initialize(msg, status = :unprocessable_entity, extra = {})
         super(msg)
         @status = status
+        @extra = extra
       end
     end
+
+    # doc 56 Fase 2: o pedido da conjura (o recibo do cliente; o mesmo pedido de novo devolve a mesma resolução)
+    TAMANHO_DO_PEDIDO = 48
 
     module_function
 
@@ -68,13 +73,24 @@ module Servidores
       e
     end
 
-    def passo!(servidor, conta, id, v:, estado:, dados:, eventos: [], agora: Time.current)
+    # `conjura_pendente` (doc 56 Fase 2): o pedido da conjura que o anfitrião deu por perdida (a rede caiu sem resposta). Se
+    # ela VALEU aqui, o passo é recusado (409) com a conjura junto: o anfitrião aplica o que o servidor resolveu e manda de novo.
+    def passo!(servidor, conta, id, v:, estado:, dados:, eventos: [], conjura_pendente: nil, agora: Time.current)
       e = le!(servidor, id)
       raise Recusa.new('só o anfitrião manda o passo', :forbidden) unless e['anfitriao'] == conta.id
-      raise Recusa.new("versão #{v} fora da vez (o encontro está na #{e['v']})", :conflict) unless v.to_i == e['v']
+
+      feita = e['ultima_conjura']
+      if conjura_pendente.present? && feita.is_a?(Hash) && feita['pedido'] == conjura_pendente.to_s
+        raise Recusa.new('a conjura pendente valeu no servidor: aplique e mande o passo de novo', :conflict,
+                         conjura: feita, encontro: para_api(e))
+      end
+      unless v.to_i == e['v']
+        raise Recusa.new("versão #{v} fora da vez (o encontro está na #{e['v']})", :conflict, encontro: para_api(e))
+      end
       raise Recusa.new('os dados não voltam') if dados.to_i < e['dados']
 
       confere_estado!(estado)
+      estado = com_as_zonas(estado, e['estado'])
       e.merge!('v' => e['v'] + 1, 'estado' => estado, 'dados' => dados.to_i, 'vivo_em' => agora.to_f)
       anota_o_hp!(e, estado)
       grava!(e)
@@ -98,6 +114,168 @@ module Servidores
       e['vivo_em'] = agora.to_f
       grava!(e)
       e
+    end
+
+    # A MAGIA PELO NÚCLEO DAS REGRAS (doc 56): o anfitrião manda o retrato que o motor dele montou (`entrada`, a do
+    # `esquema.ts`, sem os dados); o servidor confere o retrato contra o último estado guardado (os ids, os PV, a CA),
+    # roda o núcleo com a SEMENTE do encontro a partir do contador (`dados`) e avança o contador pelo que saiu.
+    #
+    # Fase 2 — o servidor é a AUTORIDADE:
+    # - APLICA o resultado no estado guardado (`aplica_no_estado!`: os PV, a morte do NPC, os status do núcleo, a
+    #   concentração, a zona) e SOBE o `v`: o próximo passo do anfitrião vem com o `v` novo;
+    # - com `livro` (`{ circulo?, pacto?, sheet_id? }`), GASTA o espaço no livro do sobrevivente da conta
+    #   (`Sobreviventes::LivroDeEspacos`, o recibo `conjura-<pedido>`): confere ANTES de rolar, gasta DEPOIS da regra dizer sim;
+    # - `pedido` (o recibo do cliente): o mesmo pedido de novo devolve a MESMA resolução, sem rolar nem gastar outra vez
+    #   (o reenvio depois da rede cair é seguro). Sem `pedido`, cada chamada é uma conjura.
+    def conjura!(servidor, conta, id, v:, entrada:, pedido: nil, livro: nil, agora: Time.current)
+      e = le!(servidor, id)
+      raise Recusa.new('só o anfitrião conjura pelo servidor', :forbidden) unless e['anfitriao'] == conta.id
+
+      pedido = pedido_valido!(pedido)
+      feita = e['ultima_conjura']
+      if pedido && feita.is_a?(Hash) && feita['pedido'] == pedido
+        return { encontro: e, resolucao: feita['resolucao'], livro: feita['livro'], repetida: true }
+      end
+      unless v.to_i == e['v']
+        raise Recusa.new("versão #{v} fora da vez (o encontro está na #{e['v']})", :conflict, encontro: para_api(e))
+      end
+      raise Recusa, 'entrada da magia ausente' unless entrada.is_a?(Hash)
+      raise Recusa, 'entrada da magia grande demais' if entrada.to_json.bytesize > BYTES_DO_ESTADO
+
+      confere_retrato!(e['estado'], entrada)
+      gasto = livro_da_conjura!(servidor, conta, livro, entrada)
+      saida = Regras::Magias.conjura(entrada.except('dados').merge('dados' => { 'semente' => e['semente'], 'inicio' => e['dados'] }))
+      recusa = Array(saida['eventos']).find { |ev| ev['tipo'] == 'recusa' }
+      raise Recusa, recusa['motivo'] if recusa
+
+      livro_depois = gasto && gasta_no_livro!(gasto, saida, pedido)
+      aplica_no_estado!(e['estado'], saida)
+      resolucao = saida.slice('eventos', 'dados')
+      e.merge!('v' => e['v'] + 1, 'dados' => e['dados'] + saida.dig('dados', 'usados').to_i, 'vivo_em' => agora.to_f)
+      e['ultima_conjura'] = { 'pedido' => pedido, 'v' => e['v'], 'resolucao' => resolucao, 'livro' => livro_depois }.compact if pedido
+      grava!(e)
+      publica!(e, 'conjura', conta, eventos: saida['eventos'])
+      { encontro: e, resolucao: resolucao, livro: livro_depois }
+    end
+
+    def pedido_valido!(pedido)
+      return nil if pedido.blank?
+
+      pedido = pedido.to_s
+      raise Recusa, "pedido deve ter até #{TAMANHO_DO_PEDIDO} caracteres" if pedido.length > TAMANHO_DO_PEDIDO
+
+      pedido
+    end
+
+    # o livro do sobrevivente da conta NESTE servidor, conferido antes de rolar: → { sobrevivente, sheet, circulo, pacto } ou nil
+    # (sem `livro`, ou truque: o servidor não gasta)
+    def livro_da_conjura!(servidor, conta, livro, entrada)
+      return nil unless livro.is_a?(Hash)
+
+      circulo = (livro['circulo'] || entrada['circulo']).to_i
+      return nil unless circulo.positive?
+
+      sobrevivente = servidor.vila&.sobreviventes&.find_by(user_id: conta.id)
+      raise Recusa, 'o livro de espaços pede o sobrevivente desta conta no servidor' unless sobrevivente
+
+      pacto = livro['pacto'].to_s == 'true'
+      sheet = ficha_do_livro!(sobrevivente, conta, livro['sheet_id'])
+      Sobreviventes::LivroDeEspacos.confere!(sobrevivente, sheet, circulo, pacto: pacto)
+      { sobrevivente: sobrevivente, sheet: sheet, circulo: circulo, pacto: pacto }
+    rescue Sobreviventes::Caca::Recusa => err
+      raise Recusa, err.message
+    rescue Sobreviventes::Patrulheiro::FichaNaoAchada => err
+      raise Recusa.new(err.message, :forbidden)
+    end
+
+    # a ficha que amarra o livro (como o `GroupMagiasController#ficha_a_usar`): a `sheet_id`, se veio; senão a já amarrada
+    def ficha_do_livro!(sobrevivente, conta, sheet_id)
+      if sheet_id.present?
+        return Sobreviventes::Patrulheiro.amarra!(sobrevivente, Sobreviventes::Patrulheiro.ficha!(conta, sheet_id))
+      end
+
+      id = (sobrevivente.tutorial || {})['ficha_da_caca']
+      id && Sheet.find_by(id: id)
+    end
+
+    # gasta o espaço que a conjuração custou (o `custo.espaco` do evento `conjuracao`); → o estado do livro (o do GET vila/magias)
+    def gasta_no_livro!(gasto, saida, pedido)
+      conj = Array(saida['eventos']).find { |ev| ev['tipo'] == 'conjuracao' }
+      return nil unless conj && conj['circulo'].to_i.positive? && conj.dig('custo', 'espaco').to_i.positive?
+
+      chave = pedido ? "conjura-#{pedido}"[0, Sobreviventes::LivroDeEspacos::TAMANHO_DA_CHAVE] : nil
+      Sobreviventes::LivroDeEspacos.gasta!(gasto[:sobrevivente], sheet: gasto[:sheet], circulo: conj['circulo'].to_i,
+                                                                  pacto: gasto[:pacto], chave: chave)
+                                   .merge(ficha_id: (gasto[:sobrevivente].reload.tutorial || {})['ficha_da_caca'])
+    rescue Sobreviventes::Caca::Recusa => err
+      raise Recusa, err.message
+    end
+
+    # o resultado do núcleo no ESTADO GUARDADO (o compacto do `compactaOEstado`): a ficha final de cada combatente
+    # (`estadoNovo.fichas`) → `hp`, `isDead` (o NPC a 0; o PC caído segue as regras de morte no motor do anfitrião),
+    # `status` (os do núcleo) e `concentracao`; as zonas criadas → `zonas`, e a concentração que acabou leva as zonas dela.
+    def aplica_no_estado!(estado, saida)
+      return unless estado.is_a?(Hash)
+
+      por_id = Array(estado['turnOrder']).select { |c| c.is_a?(Hash) }.index_by { |c| c['id'].to_s }
+      Array(saida.dig('estadoNovo', 'fichas')).each do |f|
+        c = por_id[f['id'].to_s]
+        next unless c
+
+        if f.key?('pv')
+          c['hp'] = [f['pv'].to_i, 0].max
+          c['isDead'] = true if c['type'] == 'npc' && c['hp'] <= 0
+        end
+        status = Array(f['status']).filter_map { |s| s.is_a?(Hash) ? s.slice('id', 'conjurador', 'concentracao', 'duracao', 'magia') : nil }
+        status.any? ? c['status'] = status : c.delete('status')
+        magia = f['concentracao'].is_a?(Hash) ? f['concentracao']['magia'].presence : nil
+        magia ? c['concentracao'] = magia : c.delete('concentracao')
+      end
+
+      eventos = Array(saida['eventos'])
+      zonas = Array(estado['zonas']).select { |z| z.is_a?(Hash) }
+      fim = eventos.select { |ev| ev['tipo'] == 'concentracao' && ev['estado'] == 'fim' }.map { |ev| ev['conjurador'].to_s }
+      zonas.reject! { |z| z['concentracao'] && fim.include?(z['conjurador'].to_s) }
+      eventos.each do |ev|
+        case ev['tipo']
+        when 'zona_criada'
+          zonas << ev.slice('instancia', 'zona', 'nome', 'magia', 'conjurador', 'centro', 'forma', 'raio_m', 'cd', 'circulo',
+                            'duracao', 'concentracao')
+        when 'zona_movida'
+          z = zonas.find { |x| x['instancia'] == ev['instancia'] }
+          z['centro'] = ev['para'] if z
+        end
+      end
+      zonas.any? ? estado['zonas'] = zonas : estado.delete('zonas')
+    end
+
+    # o passo do anfitrião não traz as zonas (moram fora do CombatState do motor): as guardadas seguem, menos as de quem
+    # não concentra mais no estado novo
+    def com_as_zonas(estado, anterior)
+      return estado if estado.key?('zonas') || !anterior.is_a?(Hash) || anterior['zonas'].blank?
+
+      concentrando = Array(estado['turnOrder']).select { |c| c.is_a?(Hash) && c['concentracao'].present? }.map { |c| c['id'].to_s }
+      sem_a_chave = Array(estado['turnOrder']).none? { |c| c.is_a?(Hash) && c.key?('concentracao') }
+      zonas = Array(anterior['zonas']).select do |z|
+        z.is_a?(Hash) && (!z['concentracao'] || sem_a_chave || concentrando.include?(z['conjurador'].to_s))
+      end
+      zonas.any? ? estado.merge('zonas' => zonas) : estado
+    end
+
+    # o retrato do anfitrião bate com o estado guardado: toda ficha é de um combatente do `turnOrder`, com os mesmos PV
+    # e a mesma CA (o resto — mods, TR, CD — vem do motor dele; a Fase 2 os guarda no estado)
+    def confere_retrato!(estado, entrada)
+      ordem = estado.is_a?(Hash) ? Array(estado['turnOrder']).select { |c| c.is_a?(Hash) } : []
+      por_id = ordem.index_by { |c| c['id'].to_s }
+      fichas = [entrada['conjurador'], *Array(entrada['alvos']), *Array(entrada['cena'])].compact
+      raise Recusa, 'retrato sem conjurador' unless entrada['conjurador'].is_a?(Hash)
+
+      fichas.each do |f|
+        c = por_id[f['id'].to_s]
+        raise Recusa, "retrato com quem não está no encontro: #{f['id']}" unless c
+        raise Recusa, "retrato com PV diferente do estado (#{f['id']})" if c.key?('hp') && c['hp'].to_i != f['pv'].to_i
+        raise Recusa, "retrato com CA diferente do estado (#{f['id']})" if c.key?('ac') && c['ac'].to_i != f['ca'].to_i
+      end
     end
 
     # o anfitrião calado por `FALHA_S`: o participante que pediu assume (o estado e a conta dos dados seguem)

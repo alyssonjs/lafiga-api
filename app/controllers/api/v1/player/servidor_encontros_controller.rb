@@ -22,10 +22,12 @@ class Api::V1::Player::ServidorEncontrosController < ApplicationController
     responde Servidores::Encontros.entra!(@servidor, @current_user, params[:id])
   end
 
-  # { v, estado, dados, eventos? }
+  # { v, estado, dados, eventos?, conjura_pendente? } (doc 56 Fase 2: o pedido da conjura que ficou sem resposta; se ela valeu,
+  # 409 com { errors, conjura, encontro })
   def passo
     responde Servidores::Encontros.passo!(@servidor, @current_user, params[:id], v: params.require(:v), estado: estado,
-      dados: params.require(:dados), eventos: params.fetch(:eventos, []).map(&:to_s))
+      dados: params.require(:dados), eventos: params.fetch(:eventos, []).map(&:to_s),
+      conjura_pendente: params[:conjura_pendente].presence)
   end
 
   # { intencao: { tipo, alvo?, ... } }
@@ -42,6 +44,25 @@ class Api::V1::Player::ServidorEncontrosController < ApplicationController
     responde Servidores::Encontros.assume!(@servidor, @current_user, params[:id])
   end
 
+  # doc 56 — { v, entrada, pedido?, livro? } (o retrato do motor do anfitrião, sem os dados; o recibo; o espaço a gastar no
+  # livro do sobrevivente: { circulo?, pacto?, sheet_id? }) → { encontro, resolucao: { eventos, dados }, livro?, repetida? };
+  # a semente e o contador são os do encontro, e o servidor APLICA no estado e sobe o `v` (Fase 2). 503 quando o núcleo não
+  # está neste servidor (o anfitrião rola local).
+  def conjura
+    entrada = params.require(:entrada).permit!.to_h
+    livro = params[:livro].respond_to?(:permit) ? params[:livro].permit(:circulo, :pacto, :sheet_id).to_h : nil
+    r = Servidores::Encontros.conjura!(@servidor, @current_user, params[:id], v: params.require(:v), entrada: entrada,
+      pedido: params[:pedido].presence, livro: livro)
+    corpo = { encontro: Servidores::Encontros.para_api(r[:encontro]), resolucao: r[:resolucao] }
+    corpo[:livro] = r[:livro] if r[:livro]
+    corpo[:repetida] = true if r[:repetida]
+    render json: corpo
+  rescue Regras::Magias::Indisponivel => e
+    render json: { errors: "núcleo das regras indisponível: #{e.message}" }, status: :service_unavailable
+  rescue Regras::Magias::Erro => e
+    render json: { errors: e.message }, status: :unprocessable_entity
+  end
+
   # { como, mortas: [] } → { encontro, mortas (conferidas), recusadas }
   def fim
     r = Servidores::Encontros.fim!(@servidor, @current_user, params[:id], como: params.require(:como),
@@ -56,7 +77,7 @@ class Api::V1::Player::ServidorEncontrosController < ApplicationController
   end
 
   rescue_from Servidores::Encontros::Recusa do |e|
-    render json: { errors: e.message }, status: e.status
+    render json: { errors: e.message }.merge(e.extra || {}), status: e.status
   end
   rescue_from ActionController::ParameterMissing, ArgumentError do |e|
     render json: { errors: e.message }, status: :unprocessable_entity
