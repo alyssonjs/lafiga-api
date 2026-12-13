@@ -50,7 +50,7 @@ module Sobreviventes
       circulo = inteiro!(circulo)
       chave = chave_valida!(chave)
       sobrevivente.with_lock do
-        unless chave && recibos(sobrevivente).key?(chave)
+        unless (chave && recibos(sobrevivente).key?(chave)) || sem_gastar?(sobrevivente)
           casa = confere!(sobrevivente, sheet, circulo, pacto: pacto)
           mudancas = { 'gastos' => gastos(sobrevivente).merge(casa => gastos(sobrevivente)[casa].to_i + 1) }
           mudancas['recibos'] = com_recibo(recibos(sobrevivente), chave, casa) if chave
@@ -86,6 +86,8 @@ module Sobreviventes
 
     # só a conferência (a conjura da caça gasta junto com o efeito): → a chave do livro ('1'..'9' ou 'pact')
     def confere!(sobrevivente, sheet, circulo, pacto: false)
+      return pacto ? PACTO : circulo.to_s if sem_gastar?(sobrevivente)
+
       t = totais(sobrevivente, sheet)
       if pacto
         raise Recusa, 'você não tem espaço de pacto' unless t.key?(PACTO)
@@ -108,6 +110,8 @@ module Sobreviventes
 
     # o hash `gastos` com 1 gasto a mais no círculo (para o `grava!` da caça gravar junto com o efeito)
     def gastos_com_mais_um(sobrevivente, circulo)
+      return gastos(sobrevivente) if sem_gastar?(sobrevivente)
+
       gastos(sobrevivente).merge(circulo.to_s => gastos(sobrevivente)[circulo.to_s].to_i + 1)
     end
 
@@ -193,6 +197,12 @@ module Sobreviventes
       raise Recusa, "chave deve ter de 1 a #{TAMANHO_DA_CHAVE} caracteres" unless chave.length.between?(1, TAMANHO_DA_CHAVE)
 
       chave
+    end
+
+    # SÓ PARA TESTE, fora da produção (a mesa, 12/12): `tutorial['magias_sem_gastar'] = true` conjura qualquer círculo sem
+    # gastar espaço (liga pelo `rails runner`; a produção ignora)
+    def sem_gastar?(sobrevivente)
+      !Rails.env.production? && (sobrevivente.tutorial || {})['magias_sem_gastar'] == true
     end
 
     def magias(sobrevivente)
