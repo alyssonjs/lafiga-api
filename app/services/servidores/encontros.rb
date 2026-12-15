@@ -13,10 +13,23 @@ module Servidores
   # - pulso: o anfitrião vivo; sem pulso nem passo por `FALHA_S`, outro participante `assume` (a rodada continua do estado).
   # - fim: o anfitrião fecha; as mortas que ele diz são conferidas contra o último estado guardado (o saque e o XP só
   #   das que o servidor viu mortas).
+  #
+  # 15/12 (estudo "Dimraeth - Rede e multiplayer"):
+  # - M-05: todo leia-modifica-grava passa pela TRAVA do encontro (`Eventos::Armazem.com_trava`): um `passo` e um `assume`
+  #   ao mesmo tempo não passam ambos pela checagem do `v` (os workers do Puma corriam). A trava ocupada vira 409.
+  # - M-08: o encontro vence em `VALIDADE_S` sem gravação (o pulso de 5 s renova); o anfitrião que fechou a aba sem `fim`
+  #   não deixa mais o encontro 1 h no Redis. O índice dos abertos dura mais (o vencido some ao ler).
+  # - M-07 (o MW5b): a `intencao` é a vez do herói convidado (`entra`, `ataca`, `anda`, `passa`; `jogo/mundo/convidadoNaLuta.ts`):
+  #   o servidor confere o tipo e o tamanho e a leva ao anfitrião, que a aplica no motor; a troca automática do anfitrião é
+  #   o mesmo `assume` (o cliente o pede sozinho, escalonado pela ordem dos participantes).
   module Encontros
-    VALIDADE_S = 3600
+    VALIDADE_S = 180
+    VALIDADE_DO_INDICE_S = 3600
+    ESPERA_DA_TRAVA_S = 3
     FALHA_S = 15
     BYTES_DO_ESTADO = 12_000
+    BYTES_DA_INTENCAO = 2_000
+    INTENCOES = %w[entra ataca anda passa].freeze
 
     class Recusa < StandardError
       attr_reader :status
@@ -55,29 +68,36 @@ module Servidores
     end
 
     def entra!(servidor, conta, id)
-      e = le!(servidor, id)
-      return e if e['participantes'].include?(conta.id)
+      trava(servidor, id) do
+        e = le!(servidor, id)
+        return e if e['participantes'].include?(conta.id)
 
-      e['participantes'] << conta.id
-      grava!(e)
-      publica!(e, 'entra', conta)
-      e
+        e['participantes'] << conta.id
+        grava!(e)
+        publica!(e, 'entra', conta)
+        e
+      end
     end
 
     def passo!(servidor, conta, id, v:, estado:, dados:, eventos: [], agora: Time.current)
-      e = le!(servidor, id)
-      raise Recusa.new('só o anfitrião manda o passo', :forbidden) unless e['anfitriao'] == conta.id
-      raise Recusa.new("versão #{v} fora da vez (o encontro está na #{e['v']})", :conflict) unless v.to_i == e['v']
-      raise Recusa.new('os dados não voltam') if dados.to_i < e['dados']
+      trava(servidor, id) do
+        e = le!(servidor, id)
+        raise Recusa.new('só o anfitrião manda o passo', :forbidden) unless e['anfitriao'] == conta.id
+        raise Recusa.new("versão #{v} fora da vez (o encontro está na #{e['v']})", :conflict) unless v.to_i == e['v']
+        raise Recusa.new('os dados não voltam') if dados.to_i < e['dados']
 
-      confere_estado!(estado)
-      e.merge!('v' => e['v'] + 1, 'estado' => estado, 'dados' => dados.to_i, 'vivo_em' => agora.to_f)
-      grava!(e)
-      publica!(e, 'passo', conta, eventos: Array(eventos).last(8))
-      e
+        confere_estado!(estado)
+        e.merge!('v' => e['v'] + 1, 'estado' => estado, 'dados' => dados.to_i, 'vivo_em' => agora.to_f)
+        grava!(e)
+        publica!(e, 'passo', conta, eventos: Array(eventos).last(8))
+        e
+      end
     end
 
     def intencao!(servidor, conta, id, intencao)
+      raise Recusa, 'intenção inválida' unless intencao.is_a?(Hash) && INTENCOES.include?(intencao['tipo'].to_s)
+      raise Recusa, 'intenção grande demais' if intencao.to_json.bytesize > BYTES_DA_INTENCAO
+
       e = le!(servidor, id)
       raise Recusa.new('fora do encontro', :forbidden) unless e['participantes'].include?(conta.id)
 
@@ -87,12 +107,14 @@ module Servidores
     end
 
     def pulso!(servidor, conta, id, agora: Time.current)
-      e = le!(servidor, id)
-      raise Recusa.new('só o anfitrião', :forbidden) unless e['anfitriao'] == conta.id
+      trava(servidor, id) do
+        e = le!(servidor, id)
+        raise Recusa.new('só o anfitrião', :forbidden) unless e['anfitriao'] == conta.id
 
-      e['vivo_em'] = agora.to_f
-      grava!(e)
-      e
+        e['vivo_em'] = agora.to_f
+        grava!(e)
+        e
+      end
     end
 
     # A MAGIA PELO NÚCLEO DAS REGRAS (doc 56): o anfitrião manda o retrato que o motor dele montou (`entrada`, a do
@@ -100,21 +122,23 @@ module Servidores
     # roda o núcleo com a SEMENTE do encontro a partir do contador (`dados`) e avança o contador pelo que saiu. O estado
     # não muda aqui: o anfitrião aplica os eventos no motor e manda o `passo` (com `dados` ≥ o novo contador).
     def conjura!(servidor, conta, id, v:, entrada:)
-      e = le!(servidor, id)
-      raise Recusa.new('só o anfitrião conjura pelo servidor', :forbidden) unless e['anfitriao'] == conta.id
-      raise Recusa.new("versão #{v} fora da vez (o encontro está na #{e['v']})", :conflict) unless v.to_i == e['v']
-      raise Recusa, 'entrada da magia ausente' unless entrada.is_a?(Hash)
-      raise Recusa, 'entrada da magia grande demais' if entrada.to_json.bytesize > BYTES_DO_ESTADO
+      trava(servidor, id) do
+        e = le!(servidor, id)
+        raise Recusa.new('só o anfitrião conjura pelo servidor', :forbidden) unless e['anfitriao'] == conta.id
+        raise Recusa.new("versão #{v} fora da vez (o encontro está na #{e['v']})", :conflict) unless v.to_i == e['v']
+        raise Recusa, 'entrada da magia ausente' unless entrada.is_a?(Hash)
+        raise Recusa, 'entrada da magia grande demais' if entrada.to_json.bytesize > BYTES_DO_ESTADO
 
-      confere_retrato!(e['estado'], entrada)
-      saida = Regras::Magias.conjura(entrada.except('dados').merge('dados' => { 'semente' => e['semente'], 'inicio' => e['dados'] }))
-      recusa = Array(saida['eventos']).find { |ev| ev['tipo'] == 'recusa' }
-      raise Recusa, recusa['motivo'] if recusa
+        confere_retrato!(e['estado'], entrada)
+        saida = Regras::Magias.conjura(entrada.except('dados').merge('dados' => { 'semente' => e['semente'], 'inicio' => e['dados'] }))
+        recusa = Array(saida['eventos']).find { |ev| ev['tipo'] == 'recusa' }
+        raise Recusa, recusa['motivo'] if recusa
 
-      e['dados'] = e['dados'] + saida.dig('dados', 'usados').to_i
-      grava!(e)
-      publica!(e, 'conjura', conta, eventos: saida['eventos'])
-      { encontro: e, resolucao: saida.slice('eventos', 'dados') }
+        e['dados'] = e['dados'] + saida.dig('dados', 'usados').to_i
+        grava!(e)
+        publica!(e, 'conjura', conta, eventos: saida['eventos'])
+        { encontro: e, resolucao: saida.slice('eventos', 'dados') }
+      end
     end
 
     # o retrato do anfitrião bate com o estado guardado: toda ficha é de um combatente do `turnOrder`, com os mesmos PV
@@ -135,28 +159,32 @@ module Servidores
 
     # o anfitrião calado por `FALHA_S`: o participante que pediu assume (o estado e a conta dos dados seguem)
     def assume!(servidor, conta, id, agora: Time.current)
-      e = le!(servidor, id)
-      raise Recusa.new('fora do encontro', :forbidden) unless e['participantes'].include?(conta.id)
-      return e if e['anfitriao'] == conta.id
-      raise Recusa.new('o anfitrião está vivo', :conflict) if agora.to_f - e['vivo_em'].to_f < FALHA_S
+      trava(servidor, id) do
+        e = le!(servidor, id)
+        raise Recusa.new('fora do encontro', :forbidden) unless e['participantes'].include?(conta.id)
+        return e if e['anfitriao'] == conta.id
+        raise Recusa.new('o anfitrião está vivo', :conflict) if agora.to_f - e['vivo_em'].to_f < FALHA_S
 
-      e.merge!('anfitriao' => conta.id, 'v' => e['v'] + 1, 'vivo_em' => agora.to_f)
-      grava!(e)
-      publica!(e, 'assume', conta)
-      e
+        e.merge!('anfitriao' => conta.id, 'v' => e['v'] + 1, 'vivo_em' => agora.to_f)
+        grava!(e)
+        publica!(e, 'assume', conta)
+        e
+      end
     end
 
     # fecha; devolve as mortas conferidas (as hostis com hp ≤ 0 ou isDead no último estado guardado)
     def fim!(servidor, conta, id, como:, mortas: [])
-      e = le!(servidor, id)
-      raise Recusa.new('só o anfitrião fecha', :forbidden) unless e['anfitriao'] == conta.id
+      trava(servidor, id) do
+        e = le!(servidor, id)
+        raise Recusa.new('só o anfitrião fecha', :forbidden) unless e['anfitriao'] == conta.id
 
-      vistas = mortas_do_estado(e['estado'])
-      conferidas = Array(mortas).map(&:to_s) & vistas
-      Eventos::Armazem.set(chave(servidor.id, id), nil.to_json, ex: 1)
-      indice!(servidor.id) { |ids| ids - [e['id']] }
-      publica!(e, 'fim', conta, como: como.to_s, mortas: conferidas)
-      { encontro: e, mortas: conferidas, recusadas: Array(mortas).map(&:to_s) - conferidas }
+        vistas = mortas_do_estado(e['estado'])
+        conferidas = Array(mortas).map(&:to_s) & vistas
+        Eventos::Armazem.set(chave(servidor.id, id), nil.to_json, ex: 1)
+        indice!(servidor.id) { |ids| ids - [e['id']] }
+        publica!(e, 'fim', conta, como: como.to_s, mortas: conferidas)
+        { encontro: e, mortas: conferidas, recusadas: Array(mortas).map(&:to_s) - conferidas }
+      end
     end
 
     def mortas_do_estado(estado)
@@ -191,6 +219,13 @@ module Servidores
       Eventos::Armazem.set(chave(e['servidor_id'], e['id']), e.to_json, ex: VALIDADE_S)
     end
 
+    # (M-05) um de cada vez no mesmo encontro; a trava que não veio em 3 s é o 409 (o cliente tenta de novo)
+    def trava(servidor, id, &)
+      Eventos::Armazem.com_trava(chave(servidor.id, id), espera: ESPERA_DA_TRAVA_S, &)
+    rescue Eventos::Armazem::Ocupado
+      raise Recusa.new('o encontro está ocupado: tente de novo', :conflict)
+    end
+
     def chave(servidor_id, id)
       "servidor_encontros/#{servidor_id}/#{id}"
     end
@@ -202,7 +237,9 @@ module Servidores
     end
 
     def indice!(servidor_id)
-      Eventos::Armazem.set("servidor_encontros/#{servidor_id}/abertos", yield(ids(servidor_id)).to_json, ex: VALIDADE_S)
+      Eventos::Armazem.com_trava("servidor_encontros/#{servidor_id}/abertos") do
+        Eventos::Armazem.set("servidor_encontros/#{servidor_id}/abertos", yield(ids(servidor_id)).to_json, ex: VALIDADE_DO_INDICE_S)
+      end
     end
   end
 end

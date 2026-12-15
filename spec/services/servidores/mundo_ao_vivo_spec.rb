@@ -57,6 +57,38 @@ RSpec.describe 'o mundo ao vivo (doc 28, MW3–MW6)' do
     expect(Servidores::Eventos.snapshot(servidor)[:estado][:encontros]).to eq([])
   end
 
+  it 'M-05: com o encontro travado por outro pedido, o passo é 409; a recusa dentro da trava a devolve' do
+    stub_const('Servidores::Encontros::ESPERA_DA_TRAVA_S', 0.05)
+    estado = { 'active' => true, 'turnOrder' => [{ 'id' => 'pc', 'type' => 'pc', 'hp' => 10 }] }
+    e = Servidores::Encontros.abre!(servidor, dono, battle_map_id: 5, estado: estado)
+    chave = Servidores::Encontros.chave(servidor.id, e['id'])
+
+    expect(Servidores::Eventos::Armazem.set_nx("#{chave}/trava", 'outro', ex: 5)).to be(true)
+    expect { Servidores::Encontros.passo!(servidor, dono, e['id'], v: 1, estado: estado, dados: 0) }
+      .to raise_error(Servidores::Encontros::Recusa) { |r| expect(r.status).to eq(:conflict) }
+    expect(Servidores::Eventos::Armazem.del_se("#{chave}/trava", 'outro')).to be(true)
+
+    expect { Servidores::Encontros.passo!(servidor, amiga, e['id'], v: 1, estado: estado, dados: 0) }.to raise_error(Servidores::Encontros::Recusa)
+    expect(Servidores::Encontros.passo!(servidor, dono, e['id'], v: 1, estado: estado, dados: 0)).to include('v' => 2)
+  end
+
+  it 'M-05: o Armazem reserva (set_nx), devolve só a própria trava (del_se) e guarda o hash da presença' do
+    a = Servidores::Eventos::Armazem
+    expect(a.set_nx('k', '1', ex: 5)).to be(true)
+    expect(a.set_nx('k', '2', ex: 5)).to be(false)
+    expect(a.del_se('k', '2')).to be(false)
+    expect(a.get('k')).to eq('1')
+    expect(a.del_se('k', '1')).to be(true)
+    expect(a.get('k')).to be_nil
+    expect(a.com_trava('t') { :feito }).to eq(:feito)
+    expect(a.set_nx('t/trava', 'x', ex: 5)).to be(true)
+
+    a.hset('h', 7, '{"x":1}', ex: 60)
+    a.hset('h', 8, '{"x":2}', ex: 60)
+    a.hdel('h', 7)
+    expect(a.hgetall('h')).to eq('8' => '{"x":2}')
+  end
+
   it 'MW6: o snapshot leva o relógio do servidor, também nas áreas' do
     snap = Servidores::Eventos.snapshot(servidor, 'area:vila-do-riacho')
     relogio = snap[:estado][:relogio]

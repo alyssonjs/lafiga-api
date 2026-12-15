@@ -1,5 +1,15 @@
+# Development: Redis quando há REDIS_URL (o compose do lafiga-dev põe no lafiga_api E no lafiga_relogio). O relógio é
+# outro processo: com o adaptador `async`, o que ele publicava (o `bichos`, o `bloco_mudou` da ronda) ficava na memória
+# dele e não chegava aos sockets do lafiga_api (estudo "Dimraeth - Rede e multiplayer", M-01). Sem REDIS_URL (o
+# `rails s` fora do Docker), volta ao `async` de antes.
 development:
+<% if ENV['REDIS_URL'].to_s.strip != '' %>
+  adapter: redis
+  url: <%= ENV['REDIS_URL'] %>
+  channel_prefix: lafiga-api_development
+<% else %>
   adapter: async
+<% end %>
 
 test:
   adapter: test
