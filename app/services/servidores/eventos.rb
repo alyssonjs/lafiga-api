@@ -66,6 +66,9 @@ module Servidores
     module Armazem
       @memoria = {}
       @trava = Mutex.new
+      # a trava de `com_trava` não veio a tempo
+      class Ocupado < StandardError; end
+      DEL_SE_IGUAL = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
 
       class << self
         def incr(chave)
@@ -85,6 +88,79 @@ module Servidores
           return redis.set(chave, valor, ex: ex) if redis?
 
           @trava.synchronize { @memoria[chave] = [valor, Process.clock_gettime(Process::CLOCK_MONOTONIC) + ex] }
+        end
+
+        def del(chave)
+          return redis.del(chave) if redis?
+
+          @trava.synchronize { @memoria.delete(chave) }
+        end
+
+        # grava só se a chave não existe (a reserva); devolve true se gravou
+        def set_nx(chave, valor, ex:)
+          return redis.set(chave, valor, ex: ex, nx: true) == true if redis?
+
+          @trava.synchronize do
+            next false unless valor_vivo(chave).nil?
+
+            @memoria[chave] = [valor, Process.clock_gettime(Process::CLOCK_MONOTONIC) + ex]
+            true
+          end
+        end
+
+        # apaga só se o valor ainda é o esperado (a trava devolvida por quem a tem, não pela de outro que a pegou depois)
+        def del_se(chave, valor)
+          return redis.eval(DEL_SE_IGUAL, keys: [chave], argv: [valor]).to_i == 1 if redis?
+
+          @trava.synchronize { valor_vivo(chave) == valor ? !@memoria.delete(chave).nil? : false }
+        end
+
+        # (estudo de rede, M-05) a TRAVA curta de uma chave entre os workers do Puma: o leia-modifica-grava do encontro
+        # (passo, assume, conjura, fim…) passa um de cada vez. Espera até `espera` s; não pegou → `Ocupado`. A validade
+        # (`ex`) é o seguro de quem morreu com ela na mão.
+        def com_trava(chave, ex: 5, espera: 3)
+          dono = SecureRandom.hex(8)
+          limite = Process.clock_gettime(Process::CLOCK_MONOTONIC) + espera
+          until set_nx("#{chave}/trava", dono, ex: ex)
+            raise Ocupado, chave if Process.clock_gettime(Process::CLOCK_MONOTONIC) > limite
+
+            sleep 0.02
+          end
+          begin
+            yield
+          ensure
+            del_se("#{chave}/trava", dono)
+          end
+        end
+
+        # (estudo de rede, M-02) o hash com validade: a presença de cada conta num mapa (um campo por conta)
+        def hset(chave, campo, valor, ex:)
+          if redis?
+            redis.multi do |m|
+              m.hset(chave, campo.to_s, valor)
+              m.expire(chave, ex)
+            end
+            return
+          end
+
+          @trava.synchronize do
+            hash = valor_vivo(chave)
+            hash = {} unless hash.is_a?(Hash)
+            hash[campo.to_s] = valor
+            @memoria[chave] = [hash, Process.clock_gettime(Process::CLOCK_MONOTONIC) + ex]
+          end
+        end
+
+        def hgetall(chave)
+          return redis.hgetall(chave) if redis?
+
+          @trava.synchronize { (valor_vivo(chave) || {}).dup }
+        end
+
+        def hdel(chave, campo)
+          return redis.hdel(chave, campo.to_s) if redis?
+
+          @trava.synchronize { valor_vivo(chave)&.delete(campo.to_s) }
         end
 
         # só o teste

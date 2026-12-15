@@ -138,6 +138,25 @@ RSpec.describe 'A vila do servidor', type: :request do
       expect(Servidores::Eventos.versao(servidor)).to eq(1)
     end
 
+    # estudo de rede, M-05: o igual que chega com o primeiro ainda rodando é 409 (nada roda duas vezes)
+    it 'o X-Comando igual com o primeiro em andamento recebe 409 e não coleta' do
+      Servidores::Eventos::Armazem.limpa!
+      entra!(dono, 'Ana')
+      ana = entra!(amiga, 'Bia')
+      mapa = servidor.reload.mapa_em_blocos
+      galhos = pede_com(:post, "#{base}/coleta/por", dono, battle_map_id: mapa.id, col: 130, lin: 70, coletavel: 'galhos_no_chao')
+      bc, bl = mapa.mapa_blocos.pick(:bc, :bl)
+      corpo = { battle_map_id: mapa.id, bc: bc, bl: bl, objeto_id: galhos['objeto']['id'] }
+      auth = bearer_headers_for(amiga)
+      chave = "comando/#{Digest::SHA256.hexdigest(auth['Authorization'].to_s)[0, 24]}/coleta-0003"
+      Servidores::Eventos::Armazem.set_nx(chave, ComandoIdempotente::EM_ANDAMENTO, ex: 30)
+      antes = Sobreviventes::Inventario.quantidades(ana)['graveto'].to_i
+
+      post "#{base}/coleta/coletar", params: corpo, headers: auth.merge('X-Comando' => 'coleta-0003'), as: :json
+      expect(response).to have_http_status(:conflict)
+      expect(Sobreviventes::Inventario.quantidades(ana)['graveto'].to_i).to eq(antes)
+    end
+
     it 'a fogueira montada se coloca num bloco nunca criado' do
       ana = entra!(dono, 'Ana')
       mapa = servidor.reload.mapa_em_blocos

@@ -18,6 +18,11 @@
 ## rubber band do DST): isso fica para quando o servidor mandar no andar. `ping` devolve o `t` só a quem pingou (o medidor).
 ## 04/12 (doc 28, MA): a assinatura leva `mapa` opcional (`area:<id>`, uma área do builder): o stream é um por mapa, e quem está
 ## numa área só vê quem está nela. Sem `mapa` (ou `mundo`), o stream de sempre: o mundo do servidor.
+## 15/12 (estudo "Dimraeth - Rede e multiplayer", M-02 e M-03): quem assina recebe `presentes` (a última amostra e o perfil
+## de cada conta que andou nos últimos `PRESENCA_VIVA_S`; antes, só via os outros no próximo `mover`, até 2 s). O
+## `jogador_moveu` sai ENXUTO (`user_id` e o andar): o perfil vai uma vez, no `jogador_perfil` da entrada e quando o visual
+## muda (antes ia inteiro em cada `moveu`, ~18,6 kB/s por cliente com 5 contas). A amostra e o perfil moram no
+## `Servidores::Eventos::Armazem` (o Redis), um hash por mapa e um perfil por conta.
 class ServidorPresencaChannel < ApplicationCable::Channel
   # ~20 por segundo por conta (o cliente manda ~10): o resto cai calado
   LIMITE_POR_MINUTO = 1_200
@@ -38,6 +43,11 @@ class ServidorPresencaChannel < ApplicationCable::Channel
               depositar retirar colher dormir acordar acenar].freeze
   # o mapa da assinatura: `mundo` ou `area:<id>` (o id das áreas do builder)
   MAPA_DE_AREA = /\Aarea:[a-z0-9][a-z0-9-]{0,63}\z/
+  # (M-02) a amostra de quem andou vale por isto no `presentes` (o "ainda estou aqui" é de 2 s; o cliente some calado em 6 s)
+  PRESENCA_VIVA_S = 8
+  # e o hash do mapa e o perfil guardado duram isto sem ninguém andar
+  VALIDADE_DO_GUARDADO_S = 120
+  PRESENTES_NO_MAXIMO = 32
   CAMPOS_DO_ITEM = %w[id refId name category slot equipped quantity usingTwoHands weaponSubCategory magical lpcPecas lpcCores].freeze
 
   def self.stream_name(servidor_or_id, mapa = nil)
@@ -68,8 +78,10 @@ class ServidorPresencaChannel < ApplicationCable::Channel
     @servidor = servidor
     @perfil = perfil_de(servidor, @current_user)
     stream_from self.class.stream_name(servidor, @mapa)
-    # só para quem assinou: quem sou eu (o cliente não desenha a si mesmo)
+    # só para quem assinou: quem sou eu (o cliente não desenha a si mesmo) e quem já está no mapa (M-02)
     transmit({ event: 'eu', payload: { user_id: @current_user.id } })
+    transmit({ event: 'presentes', payload: { contas: presentes } })
+    publica_o_perfil
     trace_realtime(
       stage: 'subscription_confirmed', domain: 'servidor_presenca', outcome: 'succeeded',
       aggregate_type: 'servidor', aggregate_id: servidor.id
@@ -79,6 +91,7 @@ class ServidorPresencaChannel < ApplicationCable::Channel
   def unsubscribed
     return unless @servidor && @current_user
 
+    Servidores::Eventos::Armazem.hdel(chave_dos_andares, @current_user.id)
     ActionCable.server.broadcast(self.class.stream_name(@servidor, @mapa), envelope('jogador_saiu', { user_id: @current_user.id }))
   end
 
@@ -101,7 +114,8 @@ class ServidorPresencaChannel < ApplicationCable::Channel
     andar[:s] = s if s
     andar[:t] = data['t'].round if data['t'].is_a?(Numeric) && data['t'].to_f.finite?
     andar[:salto] = true if salto?(x, y)
-    ActionCable.server.broadcast(self.class.stream_name(@servidor, @mapa), envelope('jogador_moveu', @perfil.merge(andar)))
+    guarda_o_andar(andar)
+    ActionCable.server.broadcast(self.class.stream_name(@servidor, @mapa), envelope('jogador_moveu', { user_id: @current_user.id }.merge(andar)))
   end
 
   def ping(data)
@@ -109,14 +123,19 @@ class ServidorPresencaChannel < ApplicationCable::Channel
     return unless data['t'].is_a?(Numeric) && data['t'].to_f.finite?
     return unless SessionFeed::RateLimit.allow?(@current_user.id, "servidor-#{@servidor.id}", bucket: 'presenca-ping', limit: LIMITE_DO_PING_POR_MINUTO)
 
-    transmit({ event: 'pong', payload: { t: data['t'] } })
+    # `s`: a hora do servidor (ms), para a tela acertar o desvio do relógio (M-09)
+    transmit({ event: 'pong', payload: { t: data['t'], s: (Time.current.to_f * 1000).round } })
   end
 
   def aparencia(data)
     return unless @servidor && @current_user
     return unless SessionFeed::RateLimit.allow?(@current_user.id, "servidor-#{@servidor.id}", bucket: 'presenca-visual', limit: LIMITE_DO_VISUAL_POR_MINUTO)
 
-    @perfil = @perfil.merge(visual_de(data))
+    novo = @perfil.merge(visual_de(data))
+    return if novo == @perfil
+
+    @perfil = novo
+    publica_o_perfil
   end
 
   # (doc 28, MW2) `perform('acao', { tipo, alvo })`: o gesto vai para quem está no mesmo mapa (o `jogador_agiu`). O efeito
@@ -131,6 +150,46 @@ class ServidorPresencaChannel < ApplicationCable::Channel
   end
 
   private
+
+  # (M-02/M-03) o perfil vai a todos do mapa (a quem chega depois, pelo `presentes`) e fica guardado
+  def publica_o_perfil
+    Servidores::Eventos::Armazem.set(chave_do_perfil(@current_user.id), @perfil.to_json, ex: VALIDADE_DO_GUARDADO_S)
+    ActionCable.server.broadcast(self.class.stream_name(@servidor, @mapa), envelope('jogador_perfil', @perfil))
+  end
+
+  def guarda_o_andar(andar)
+    agora = Time.current.to_f
+    Servidores::Eventos::Armazem.hset(chave_dos_andares, @current_user.id, andar.except(:salto).merge(em: agora).to_json, ex: VALIDADE_DO_GUARDADO_S)
+    # o perfil guardado vence junto com o hash; renova de tanto em tanto (não a cada passo: o perfil pode ter ~40 kB)
+    return if @perfil_renovado_em && agora - @perfil_renovado_em < VALIDADE_DO_GUARDADO_S / 2
+
+    @perfil_renovado_em = agora
+    Servidores::Eventos::Armazem.set(chave_do_perfil(@current_user.id), @perfil.to_json, ex: VALIDADE_DO_GUARDADO_S)
+  end
+
+  # quem andou há pouco neste mapa (menos eu): o perfil guardado de cada um com a última amostra
+  def presentes
+    agora = Time.current.to_f
+    andares = Servidores::Eventos::Armazem.hgetall(chave_dos_andares).filter_map do |user_id, bruto|
+      next if user_id.to_i == @current_user.id
+
+      andar = JSON.parse(bruto)
+      andar.merge('user_id' => user_id.to_i) if andar.is_a?(Hash) && agora - andar['em'].to_f <= PRESENCA_VIVA_S && andar['x'].is_a?(Numeric) && andar['y'].is_a?(Numeric)
+    rescue JSON::ParserError
+      nil
+    end
+    andares.max_by(PRESENTES_NO_MAXIMO) { |a| a['em'].to_f }.filter_map do |andar|
+      user_id = andar['user_id'].to_i
+      perfil = Servidores::Eventos::Armazem.get(chave_do_perfil(user_id))
+      perfil = perfil ? JSON.parse(perfil) : { 'user_id' => user_id }
+      perfil.merge(andar.except('em'))
+    rescue JSON::ParserError
+      nil
+    end
+  end
+
+  def chave_dos_andares = "servidor_presenca/#{@servidor.id}/#{@mapa}/andares"
+  def chave_do_perfil(user_id) = "servidor_presenca/#{@servidor.id}/#{@mapa}/perfil/#{user_id}"
 
   # andou mais do que dá desde o último envio aceito? (o primeiro nunca é salto)
   def salto?(x, y)

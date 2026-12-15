@@ -69,9 +69,10 @@ RSpec.describe 'O servidor do jogo e o mapa dele (DD-138)', type: :request do
 
     salva(servidor['id'], 0, amiga, document.merge(iluminacao: { campo: { velho: true } }))
     expect(response).to have_http_status(:conflict)
-    # DD-148: a gravação avisa as outras contas pelo canal do servidor, com a revisão nova e quem gravou (sem o documento)
+    # DD-148: a gravação avisa as outras contas pelo canal do servidor, com a revisão nova e quem gravou (sem o documento;
+    # o delta da M-12, quando cabe, está no `delta_do_mapa_spec`)
     expect { salva(servidor['id'], 1, amiga) }.to have_broadcasted_to(ServidorMapaChannel.stream_name(servidor['id']))
-      .with(hash_including(event: 'mapa_mudou', payload: { revision: 2 }, actor_id: amiga.id))
+      .with(hash_including(event: 'mapa_mudou', payload: hash_including(revision: 2), actor_id: amiga.id))
     expect(response).to have_http_status(:ok)
     expect(ServidorMapa.find_by!(servidor_id: servidor['id']).revision).to eq(2)
   end

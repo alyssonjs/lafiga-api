@@ -3,18 +3,24 @@
 require 'rails_helper'
 
 RSpec.describe ServidorPresencaChannel, type: :channel do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:dono) { create(:user) }
   let(:amiga) { create(:user) }
   let(:servidor) { Servidores::Cria.call(user: dono, semente: 3).first }
 
   def token_for(user) = JsonWebToken.encode(user_id: user.id)
+  def payload_de(msg) = (msg['payload'] || msg[:payload]).with_indifferent_access
+  def evento_de(msg) = msg['event'] || msg[:event]
+
+  before { Servidores::Eventos::Armazem.limpa! }
 
   it 'assina só os membros e diz a quem assinou quem ele é' do
     servidor.participantes.create!(user: amiga)
     subscribe(token: token_for(amiga), servidor_id: servidor.id)
     expect(subscription).to be_confirmed
     expect(subscription).to have_stream_from("servidor_presenca_#{servidor.id}")
-    expect(transmissions.last).to include('event' => 'eu', 'payload' => { 'user_id' => amiga.id })
+    expect(transmissions).to include(a_hash_including('event' => 'eu', 'payload' => { 'user_id' => amiga.id }))
 
     estranho = create(:user)
     subscribe(token: token_for(estranho), servidor_id: servidor.id)
@@ -23,32 +29,61 @@ RSpec.describe ServidorPresencaChannel, type: :channel do
     expect(subscription).to be_rejected
   end
 
-  it 'repassa o andar com o perfil, preso ao mundo, e ignora a posição inválida' do
+  it 'repassa o andar ENXUTO (sem o perfil: M-03), preso ao mundo, e ignora a posição inválida' do
     subscribe(token: token_for(dono), servidor_id: servidor.id)
     stream = "servidor_presenca_#{servidor.id}"
     expect { perform :mover, x: 99_999, y: 64.25, d: 1, q: 3 }.to have_broadcasted_to(stream).with { |msg|
-      expect(msg['event'] || msg[:event]).to eq('jogador_moveu')
-      payload = (msg['payload'] || msg[:payload]).with_indifferent_access
-      expect(payload).to include(user_id: dono.id, nome: dono.username, x: 32_000.0, y: 64.3, d: 1, q: 3)
+      expect(evento_de(msg)).to eq('jogador_moveu')
+      expect(payload_de(msg)).to include(user_id: dono.id, x: 32_000.0, y: 64.3, d: 1, q: 3)
+      expect(payload_de(msg)).not_to have_key(:nome)
     }
     expect { perform :mover, x: 'a', y: 10 }.not_to have_broadcasted_to(stream)
+  end
+
+  it 'quem assina publica o perfil e recebe quem já está no mapa, com a última amostra (M-02)' do
+    servidor.participantes.create!(user: amiga)
+    stream = "servidor_presenca_#{servidor.id}"
+    subscribe(token: token_for(dono), servidor_id: servidor.id)
+    perform :mover, x: 300, y: 200, d: 3, q: 2, s: 9
+
+    expect { subscribe(token: token_for(amiga), servidor_id: servidor.id) }.to have_broadcasted_to(stream).with { |msg|
+      expect(evento_de(msg)).to eq('jogador_perfil')
+      expect(payload_de(msg)).to include(user_id: amiga.id, nome: amiga.username)
+    }
+    presentes = transmissions.select { |m| m['event'] == 'presentes' }.last
+    contas = presentes['payload']['contas']
+    expect(contas.size).to eq(1)
+    expect(contas.first).to include('user_id' => dono.id, 'nome' => dono.username, 'x' => 300.0, 'y' => 200.0, 'd' => 3, 'q' => 2, 's' => 9)
+    expect(contas.first).not_to have_key('em')
+  end
+
+  it 'a amostra velha não entra no presentes; quem saiu também não' do
+    servidor.participantes.create!(user: amiga)
+    subscribe(token: token_for(dono), servidor_id: servidor.id)
+    perform :mover, x: 300, y: 200
+    travel(ServidorPresencaChannel::PRESENCA_VIVA_S + 1) do
+      subscribe(token: token_for(amiga), servidor_id: servidor.id)
+      expect(transmissions.select { |m| m['event'] == 'presentes' }.last['payload']['contas']).to eq([])
+    end
   end
 
   it 'o visual que o cliente manda entra no perfil, limpo (só os campos da folha, com teto)' do
     subscribe(token: token_for(dono), servidor_id: servidor.id)
     stream = "servidor_presenca_#{servidor.id}"
     itens = [{ id: 'a', refId: 'wp-longsword', name: 'Espada', category: 'weapon', slot: 'main_hand', equipped: true, lpcCores: { a: 1 }, segredo: 1 }] * 20
-    perform :aparencia, custom: { 'skinColor' => 'escura' }, classe: 'fighter', subclasse: 'champion', equipamento: itens
-    expect { perform :mover, x: 10, y: 10 }.to have_broadcasted_to(stream).with { |msg|
-      payload = (msg['payload'] || msg[:payload]).with_indifferent_access
+    visual = { custom: { 'skinColor' => 'escura' }, classe: 'fighter', subclasse: 'champion', equipamento: itens }
+    expect { perform :aparencia, **visual }.to have_broadcasted_to(stream).with { |msg|
+      expect(evento_de(msg)).to eq('jogador_perfil')
+      payload = payload_de(msg)
       expect(payload[:custom]).to eq('skinColor' => 'escura')
       expect(payload).to include(classe: 'fighter', subclasse: 'champion')
       expect(payload[:equipamento].size).to eq(16)
       expect(payload[:equipamento].first.keys).to match_array(%w[id refId name category slot equipped lpcCores])
     }
-    perform :aparencia, custom: { 'x' => 'y' * 9_000 }
-    expect { perform :mover, x: 10, y: 10 }.to have_broadcasted_to(stream).with { |msg|
-      expect((msg['payload'] || msg[:payload]).with_indifferent_access[:custom]).to be_nil
+    # o mesmo visual de novo (o cliente reenvia a cada 10 s) não publica nada
+    expect { perform :aparencia, **visual }.not_to have_broadcasted_to(stream)
+    expect { perform :aparencia, custom: { 'x' => 'y' * 9_000 } }.to have_broadcasted_to(stream).with { |msg|
+      expect(payload_de(msg)[:custom]).to be_nil
     }
   end
 
@@ -68,7 +103,8 @@ RSpec.describe ServidorPresencaChannel, type: :channel do
   it 'devolve o pong só a quem pingou' do
     subscribe(token: token_for(dono), servidor_id: servidor.id)
     expect { perform :ping, t: 42 }.not_to have_broadcasted_to("servidor_presenca_#{servidor.id}")
-    expect(transmissions.last).to include('event' => 'pong', 'payload' => { 't' => 42 })
+    expect(transmissions.last).to include('event' => 'pong', 'payload' => a_hash_including('t' => 42))
+    expect(transmissions.last['payload']['s']).to be_within(5_000).of(Time.current.to_f * 1000)
   end
 
   it 'o mapa separa o stream: a área só vê a área; sem mapa, o mundo de sempre; o mapa inválido recusa (doc 28, MA)' do

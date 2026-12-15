@@ -29,4 +29,23 @@ RSpec.describe 'Api::V1::Player::ServidorEncontros', type: :request do
     post "#{base}/#{encontro['id']}/passo", params: { v: 1, dados: 3, estado: estado }, headers: bearer_headers_for(dono), as: :json
     expect(response.parsed_body['encontro']).to include('v' => 2, 'dados' => 3)
   end
+
+  # M-07 (o MW5b): a vez do herói convidado vai ao anfitrião pela intenção; o tipo e o tamanho são conferidos
+  it 'a intenção do participante vai ao anfitrião (combate_intencao); a de tipo estranho ou grande demais é 422' do
+    servidor.participantes.create!(user: amiga)
+    post base, params: { estado: estado }, headers: bearer_headers_for(dono), as: :json
+    id = response.parsed_body.dig('encontro', 'id')
+    post "#{base}/#{id}/entra", headers: bearer_headers_for(amiga), as: :json
+    expect {
+      post "#{base}/#{id}/intencao", params: { intencao: { tipo: 'ataca', alvoId: 'lobo-1' } }, headers: bearer_headers_for(amiga), as: :json
+    }.to have_broadcasted_to("servidor_eventos_#{servidor.id}").with { |msg|
+      expect(msg.to_json).to include('combate_intencao', 'lobo-1')
+    }
+    expect(response).to have_http_status(:ok)
+
+    post "#{base}/#{id}/intencao", params: { intencao: { tipo: 'teleporta' } }, headers: bearer_headers_for(amiga), as: :json
+    expect(response).to have_http_status(:unprocessable_entity)
+    post "#{base}/#{id}/intencao", params: { intencao: { tipo: 'entra', heroi: { nome: 'x' * 3000 } } }, headers: bearer_headers_for(amiga), as: :json
+    expect(response).to have_http_status(:unprocessable_entity)
+  end
 end
