@@ -95,6 +95,29 @@
         }
       ]
     },
+    "fanatico": {
+      "xp": 450,
+      "itens": [
+        {
+          "api_index": "moeda-de-cobre",
+          "chance": 100,
+          "de": 4,
+          "ate": 12
+        },
+        {
+          "api_index": "moeda-de-prata",
+          "chance": 60,
+          "de": 1,
+          "ate": 6
+        },
+        {
+          "api_index": "adaga",
+          "chance": 50,
+          "de": 1,
+          "ate": 1
+        }
+      ]
+    },
     "bau-dos-contrabandistas": {
       "xp": 0,
       "itens": [
