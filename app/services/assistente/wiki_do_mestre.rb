@@ -370,12 +370,13 @@ module Assistente
       "#{secao.path}/ver/#{slug}"
     end
 
-    # As páginas cujo texto tem um link para esta (o caminho dela).
+    # As páginas cujo texto, no que o leitor pode ver, tem um link para esta (o caminho dela).
     def citada_em(secao, pagina)
       alvo = caminho_da(secao, pagina.slug)
       WikiArticle.where('data::text LIKE ?', "%#{WikiArticle.sanitize_sql_like(alvo)}%")
-                 .where.not(id: pagina.id).ordered.limit(LIMITE_DA_LISTA)
-                 .select { |a| a.data.to_json.match?(/#{Regexp.escape(alvo)}(?![A-Za-z0-9_-])/) } # não `/ver/reino`
+                 .where.not(id: pagina.id).ordered
+                 .select { |a| legivel(a.data).to_json.match?(/#{Regexp.escape(alvo)}(?![A-Za-z0-9_-])/) } # não `/ver/reino`
+                 .first(LIMITE_DA_LISTA)
                  .map { |a| { secao: a.section, slug: a.slug, nome: nome_de(a.data) } }
     end
 
@@ -411,7 +412,7 @@ module Assistente
       citadas = Set.new
       quebrados = []
       artigos.each do |a|
-        a.data.to_json.scan(LINK_INTERNO).uniq.each do |caminho, slug|
+        legivel(a.data).to_json.scan(LINK_INTERNO).uniq.each do |caminho, slug|
           destino = [caminhos[caminho], slug]
           citadas << destino
           next if existentes.include?(destino) || (alvo && a.section != alvo)
