@@ -54,22 +54,58 @@ class WikiArticle < ApplicationRecord
     }
   end
 
-  # O bloco de segredo, do `:::segredo` ao `:::` que o fecha (ou ao fim do texto, se não fechar).
-  SEGREDO = /^[ \t]*:::segredo\b.*?(?:^[ \t]*:::[ \t]*$\n?|\z)/m.freeze
-
   def self.ve_segredos?(leitor)
     leitor.present? && leitor.may_edit_content?
   end
 
   def self.sem_segredos(dados)
-    (dados || {}).transform_values do |valor|
-      case valor
-      when String then valor.gsub(SEGREDO, '').strip
-      when Array then valor.map { |v| v.is_a?(String) ? v.gsub(SEGREDO, '').strip : v }
-      else valor
-      end
+    (dados || {}).transform_values { |valor| sem_segredo(valor) }
+  end
+
+  def self.sem_segredo(valor)
+    case valor
+    when String then texto_sem_segredo(valor)
+    when Array then valor.map { |v| sem_segredo(v) }
+    when Hash then valor.transform_values { |v| sem_segredo(v) }
+    else valor
     end
   end
+
+  # Tira os blocos de segredo lendo linha a linha, com a MESMA regra da tela (`leMarca` e `markdownComBlocos`, em
+  # `RichTextRenderer.tsx`): mudou lá, muda aqui, senão o que a tela emoldura como segredo chega ao jogador. O bloco
+  # vai até o fechamento DELE (os de dentro contam), ou até o fim do texto se não fechar. Na dúvida, esconde: um
+  # segredo dentro de um bloco de código também sai.
+  def self.texto_sem_segredo(texto)
+    fundo = nil # nil = fora do segredo; senão, quantos blocos estão abertos dentro dele
+    cerca = false # dentro de ``` (no segredo) o `:::` é texto
+    texto.lines.reject do |linha|
+      if fundo.nil?
+        next false unless marca_de_bloco(linha) == :segredo
+
+        fundo = 0
+        cerca = false
+      else
+        cerca = !cerca if linha.match?(/\A[[:space:]]*```/)
+        case cerca ? nil : marca_de_bloco(linha)
+        when :fecha then fundo = fundo.zero? ? nil : fundo - 1
+        when :segredo, :bloco then fundo += 1
+        end
+      end
+      true
+    end.join.strip
+  end
+
+  # A linha que abre ou fecha um bloco: `::` ou mais no começo, com ou sem espaço; maiúscula e acento não importam.
+  def self.marca_de_bloco(linha)
+    resto = linha[/\A[[:space:]\uFEFF]*:{2,}(.*)/m, 1]
+    return if resto.nil?
+
+    resto = resto.gsub(/\A[[:space:]\uFEFF]+|[[:space:]\uFEFF]+\z/, '')
+    return :fecha if resto.match?(/\A:*\z/)
+
+    resto.unicode_normalize(:nfd).gsub(/[\u0300-\u036f]/, '').downcase.match?(/\Asegredo\b/) ? :segredo : :bloco
+  end
+  private_class_method :sem_segredo, :texto_sem_segredo, :marca_de_bloco
 
   private
 

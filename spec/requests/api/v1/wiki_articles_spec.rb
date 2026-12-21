@@ -59,6 +59,39 @@ RSpec.describe 'Wiki Articles API', type: :request do
     end
   end
 
+  # O filtro lê os blocos com a regra da tela (`leMarca`, em `RichTextRenderer.tsx`).
+  describe 'os segredos do mestre' do
+    def lore_para(leitor = nil)
+      get '/api/v1/public/wiki_articles', params: { section: 'gods' },
+                                          headers: leitor ? bearer_headers_for(leitor) : {}
+      response.parsed_body['wiki_articles'].first['data']['lore']
+    end
+
+    it 'saem em qualquer escrita que a tela aceita; quem escreve na wiki continua vendo' do
+      [':::segredo', ':::Segredo', '::segredo', '::: segredo', "  ::::\u00A0SEGREDO O vilão", ':::ségredo'].each do |abre|
+        solarius.update!(data: { 'name' => 'Solarius', 'lore' => "Antes.\r\n#{abre}\r\nÉ o rei.\r\n:::\r\nDepois." })
+        expect(lore_para(player)).to eq("Antes.\r\nDepois."), abre
+      end
+      expect(lore_para).not_to include('É o rei')
+      expect(lore_para(editor)).to include('É o rei')
+    end
+
+    it 'o bloco de dentro não fecha o segredo, e o segredo sem fechar vai até o fim' do
+      dentro = ":::colunas\nA\n:::segredo\nx1\n:::ficha\nx2\n:::\nx3\n```\n:::\n```\nx4\n:::\nB\n:::\nFim."
+      solarius.update!(data: { 'name' => 'Solarius', 'lore' => dentro })
+      expect(lore_para(player)).to eq(":::colunas\nA\nB\n:::\nFim.")
+
+      solarius.update!(data: { 'name' => 'Solarius', 'lore' => "A\n::Segredo\nx1\n:::ficha\nx2\n:::\nx3" })
+      expect(lore_para(player)).to eq('A')
+    end
+
+    it 'texto sem segredo passa igual' do
+      texto = "O segredo: nada.\n\n:::aviso Segredo\nCuidado.\n:::\n\nstd::segredo"
+      solarius.update!(data: { 'name' => 'Solarius', 'lore' => texto })
+      expect(lore_para(player)).to eq(texto)
+    end
+  end
+
   describe 'PATCH /api/v1/admin/wiki_articles/:id — o lápis' do
     let(:reescrita) do
       { section: 'gods', wiki_article: { data: { 'name' => 'Solarius', 'lore' => 'Texto novo da mesa.' } } }
